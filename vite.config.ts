@@ -15,8 +15,8 @@ export default defineConfig({
         name: 'Scullery',
         short_name: 'Scullery',
         description: 'Our recipes, cook notes, meal plans and shopping lists.',
-        theme_color: '#14110f',
-        background_color: '#14110f',
+        theme_color: '#1a1410',
+        background_color: '#1a1410',
         display: 'standalone',
         start_url: '/',
         icons: [

@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 export function Logo({ size = 28 }: { size?: number }) {
-  // A pot drawn in neon: lime body, hot-pink steam.
+  // A pot: saffron body, chili-red steam.
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 28h40v12c0 8-6 13-13 13H25c-7 0-13-5-13-13V28z" stroke="#c6ff3d" strokeWidth="3.5" />
-      <path d="M8 28h48" stroke="#c6ff3d" strokeWidth="3.5" />
-      <path d="M52 33h5M7 33h5" stroke="#c6ff3d" strokeWidth="3.5" />
-      <path d="M24 21c0-4 4-4 4-8M32 21c0-4 4-4 4-8M40 21c0-4 4-4 4-8" stroke="#ff3d81" strokeWidth="3" />
+      <path d="M12 28h40v12c0 8-6 13-13 13H25c-7 0-13-5-13-13V28z" stroke="#ffb627" strokeWidth="3.5" />
+      <path d="M8 28h48" stroke="#ffb627" strokeWidth="3.5" />
+      <path d="M52 33h5M7 33h5" stroke="#ffb627" strokeWidth="3.5" />
+      <path d="M24 21c0-4 4-4 4-8M32 21c0-4 4-4 4-8M40 21c0-4 4-4 4-8" stroke="#ff5a36" strokeWidth="3" />
     </svg>
   );
 }
