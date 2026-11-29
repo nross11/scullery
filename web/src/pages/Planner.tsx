@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, type PlanEntry, type RecipeSummary } from '../api';
-import { Sheet, Spinner, Thumb, isoDate, toast, useLoad } from '../components/ui';
+import { Sheet, Spinner, isoDate, toast, useLoad } from '../components/ui';
 import { TopBar } from '../App';
 
 /** The plan is a rolling 7 days starting today. */
@@ -59,7 +59,6 @@ export default function Planner() {
             </div>
             {items.map((p) => (
               <div key={p.id} className="plan-item">
-                <Thumb className="ph" src={p.image_key} title="" />
                 <div className="grow">
                   {p.recipe_id ? <Link to={`/recipes/${p.recipe_id}`}>{p.recipe_title}</Link> : <strong>{p.note}</strong>}
                   <div className="small muted">{p.meal}{p.servings ? ` · ${p.servings} servings` : ''}</div>
@@ -101,7 +100,6 @@ function PickRecipeSheet({ date, onClose, onAdded }: { date: string; onClose: ()
       {!data && <Spinner />}
       {shown.map((r) => (
         <div key={r.id} className="plan-item" style={{ cursor: 'pointer' }} onClick={() => add({ recipeId: r.id })}>
-          <Thumb className="ph" src={r.image_key} title="" />
           <div className="grow"><strong>{r.title}</strong></div>
         </div>
       ))}

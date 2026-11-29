@@ -109,16 +109,14 @@ input[type='date']::-webkit-calendar-picker-indicator { filter: invert(1) bright
 
 /* Recipe list: a big headline, the newest recipe as a featured card, the rest as rows */
 .headline { font-size: clamp(2.4rem, 12vw, 3.2rem); margin: 4px 0 16px; }
-.featured { display: block; position: relative; border-radius: 22px; overflow: hidden; border: 2px solid var(--green); text-decoration: none; color: #fff; margin-bottom: 18px; aspect-ratio: 16 / 10; background: var(--raised); }
-.featured .thumb { width: 100%; height: 100%; object-fit: cover; display: flex; align-items: center; justify-content: center; font-family: var(--serif); font-weight: 900; font-size: 4rem; color: var(--line); }
-.featured .caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 16px 14px; background: linear-gradient(transparent, rgba(26, 20, 16, 0.88) 55%); }
+.featured { display: block; border-radius: 22px; border: 2px solid var(--green); text-decoration: none; color: #fff; margin-bottom: 18px; padding: 16px; background: var(--raised); }
 .featured h3 { font-size: 1.5rem; font-weight: 800; margin: 0 0 2px; color: #fff; }
 .featured .meta { font-size: 0.88rem; color: #e4dacc; }
 .sticker { position: absolute; top: 14px; left: 12px; padding: 5px 12px; border-radius: 6px; background: var(--terracotta); color: var(--on-accent); font-family: var(--serif); font-weight: 900; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; transform: rotate(-4deg); }
+.featured .sticker { position: static; display: inline-block; margin-bottom: 10px; }
 .recipe-grid { display: grid; grid-template-columns: 1fr; gap: 0; }
 @media (min-width: 700px) { .recipe-grid { grid-template-columns: 1fr 1fr; column-gap: 24px; } }
 .recipe-card { display: flex; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid #2f251d; text-decoration: none; color: inherit; }
-.recipe-card .thumb { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; flex-shrink: 0; background: var(--raised); display: flex; align-items: center; justify-content: center; font-family: var(--serif); font-weight: 900; font-size: 1.5rem; color: var(--faint); }
 .recipe-card .body { flex: 1; min-width: 0; }
 .recipe-card h3 { font-size: 1.02rem; margin: 0 0 2px; }
 .recipe-card .meta { font-size: 0.8rem; color: var(--muted); }
