@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, type RecipeSummary } from '../api';
-import { Stars, Spinner, Thumb, useLoad } from '../components/ui';
+import { Stars, Spinner, useLoad } from '../components/ui';
 import { TopBar } from '../App';
 
 export default function RecipeList() {
@@ -60,7 +60,6 @@ export default function RecipeList() {
       {!!shown.length && (
         <>
           <Link to={`/recipes/${shown[0].id}`} className="featured">
-            <Thumb className="thumb" src={shown[0].image_key} title={shown[0].title} />
             {!q && !tag && sort === 'recent' && <span className="sticker">Latest</span>}
             <div className="caption">
               <h3>{shown[0].title}</h3>
@@ -70,7 +69,6 @@ export default function RecipeList() {
           <div className="recipe-grid">
             {shown.slice(1).map((r) => (
               <Link key={r.id} to={`/recipes/${r.id}`} className="recipe-card">
-                <Thumb className="thumb" src={r.image_key} title={r.title} />
                 <div className="body">
                   <h3>{r.title}</h3>
                   <div className="meta"><Meta r={r} /></div>
