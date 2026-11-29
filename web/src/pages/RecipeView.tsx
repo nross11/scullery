@@ -97,13 +97,6 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
         {ai && hasIngredients && <button onClick={() => setAiSheet('healthier')}>Make it healthier</button>}
       </div>
 
-      {b.rawText && !hasIngredients && (
-        <div className="card" style={{ marginBottom: 18 }}>
-          <div className="spread"><strong>Saved caption</strong><Link to={`/recipes/${r.id}/edit?tidy=1`} className="btn small">Tidy into a recipe</Link></div>
-          <div className="raw-text" style={{ marginTop: 8 }}>{b.rawText}</div>
-        </div>
-      )}
-
       <div className="two-col recipe-page">
         {hasIngredients && (
           <section className="ingredients">

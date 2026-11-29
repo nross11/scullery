@@ -101,6 +101,22 @@ export interface ImportOutcome {
   guessed?: string[];
   /** why Claude couldn't help, when it was asked and failed */
   aiNote?: string;
+  /**
+   * Set when no recipe could be found. Nothing should be saved: the caller shows this
+   * message and asks the user to try again with screenshots or pasted text.
+   */
+  noRecipe?: string;
+}
+
+/** What to tell the user when there's no recipe to save. `via` changes the advice for the share sheet. */
+export function noRecipeMessage(kind: RecipeDraft['sourceKind'], via: 'app' | 'share' = 'app'): string {
+  const where =
+    kind === 'instagram' || kind === 'tiktok' ? "in that post's caption"
+      : kind === 'youtube' ? "in that video's description"
+        : kind === 'web' ? 'on that page'
+          : 'in that';
+  const fix = via === 'share' ? 'Share screenshots of the recipe instead.' : 'Add screenshots of the recipe, or paste it in, and try again.';
+  return `I couldn't find a recipe ${where}. ${fix}`;
 }
 
 export async function importUrl(env: Env, url?: string | null, text?: string | null, images: ImageInput[] = []): Promise<ImportOutcome> {
@@ -154,7 +170,7 @@ export async function importUrl(env: Env, url?: string | null, text?: string | n
     const extra = await socialCaption(url, kind);
     if (extra) pageText = [pageText, extra].filter(Boolean).join('\n\n');
   }
-  if (!pageText && !text && !images.length) return result;
+  if (!pageText && !text && !images.length) return aiEnabled(env) ? { ...result, noRecipe: noRecipeMessage(kind) } : result;
   return withAi(env, result, { url, sourceKind: kind, pageText, pastedText: text, images });
 }
 
@@ -190,16 +206,18 @@ async function withAi(env: Env, fallback: ImportOutcome, input: Parameters<typeo
   if (!aiEnabled(env)) return fallback;
   try {
     const out = await aiImport(env, input);
-    if ('problem' in out) return { ...fallback, aiNote: out.problem };
+    if ('problem' in out) return { ...fallback, aiNote: out.problem, noRecipe: noRecipeMessage(fallback.draft.sourceKind) };
+    // Only the source link is kept, not the caption or pasted text the recipe came from.
     return {
       structured: false,
       fetched: fallback.fetched,
       ai: true,
       guessed: out.guessed,
-      draft: { ...out.draft, imageUrl: fallback.draft.imageUrl, body: { ...out.draft.body, rawText: fallback.draft.body.rawText ?? null } },
+      draft: { ...out.draft, imageUrl: fallback.draft.imageUrl, body: { ...out.draft.body, rawText: null } },
     };
   } catch (e) {
-    if (e instanceof AiError) return { ...fallback, aiNote: e.message };
+    // Claude was busy or out of credit: say so instead of saving an untidied draft.
+    if (e instanceof AiError) return { ...fallback, aiNote: e.message, noRecipe: `${e.message.replace(/\.$/, '')}. Nothing was saved.` };
     throw e;
   }
 }
