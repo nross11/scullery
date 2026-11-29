@@ -85,6 +85,10 @@ export interface HealthierProposal {
   basedOnVersion: number; title: string; body: RecipeBody; summary: string; changes: { change: string; why: string }[];
 }
 
+export interface ApplyProposal {
+  basedOnVersion: number; title: string; body: RecipeBody; summary: string; changes: string[];
+}
+
 export interface PlanEntry {
   id: string; plan_date: string; meal: string; recipe_id: string | null; note: string | null; servings: number | null;
   recipe_title: string | null; image_key: string | null; base_servings: number | null;

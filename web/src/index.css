@@ -133,7 +133,9 @@ input[type='date']::-webkit-calendar-picker-indicator { filter: invert(1) bright
 .fact { font-size: 0.78rem; color: var(--muted); }
 .fact strong { display: block; font-size: 1.1rem; color: var(--ink); font-family: var(--serif); font-weight: 800; }
 .two-col { display: grid; gap: 22px; }
-@media (min-width: 760px) { .two-col { grid-template-columns: 0.9fr 1.3fr; } }
+/* Side by side only when there's room; on wide screens the recipe page grows past the usual 860px. */
+.app:has(.recipe-page) { max-width: 1100px; }
+@media (min-width: 980px) { .two-col { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); column-gap: 56px; } }
 .ingredients ul { list-style: none; padding: 0; margin: 0 0 14px; }
 .ingredients li { padding: 10px 0; border-bottom: 1px solid var(--card); display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
 .ingredients li.checked { color: var(--faint); text-decoration: line-through; }

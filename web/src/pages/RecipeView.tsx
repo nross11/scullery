@@ -5,7 +5,7 @@ import { Sheet, Spinner, StarInput, Stars, isoDate, minutes, prettyDate, toast, 
 import { scaleIngredient } from '../../../shared/ingredients';
 import { flatIngredients, flatSteps } from '../../../shared/recipe';
 import CookMode from './CookMode';
-import { ChatSheet, HealthierSheet } from './RecipeAi';
+import { ApplyChangeSheet, ChatSheet, HealthierSheet } from './RecipeAi';
 import { useMe } from '../App';
 
 export function useScale(base: number | null, initial?: number | null) {
@@ -38,6 +38,7 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
   const [logSheet, setLogSheet] = useState<CookLog | 'new' | null>(null);
   const [planSheet, setPlanSheet] = useState(false);
   const [aiSheet, setAiSheet] = useState<'healthier' | 'chat' | null>(null);
+  const [applying, setApplying] = useState<{ logId: string; note: string } | null>(null);
   const ai = !!useMe()?.ai;
 
   const totalTime = useMemo(() => {
@@ -103,7 +104,7 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
         </div>
       )}
 
-      <div className="two-col">
+      <div className="two-col recipe-page">
         {hasIngredients && (
           <section className="ingredients">
             <div className="spread" style={{ marginBottom: 6 }}>
@@ -156,7 +157,9 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
               {l.next_time && <p style={{ margin: '6px 0', whiteSpace: 'pre-wrap' }}><strong>Change:</strong> {l.next_time}</p>}
               <div className="row">
                 <button className="ghost small" onClick={() => setLogSheet(l)}>Edit</button>
-                {l.next_time && <Link className="btn ghost small" to={`/recipes/${r.id}/edit?fromLog=${l.id}`}>Apply to recipe</Link>}
+                {l.next_time && (ai
+                  ? <button className="ghost small" onClick={() => setApplying({ logId: l.id, note: l.next_time! })}>Apply to recipe</button>
+                  : <Link className="btn ghost small" to={`/recipes/${r.id}/edit?fromLog=${l.id}`}>Apply to recipe</Link>)}
               </div>
             </div>
           ))}
@@ -171,7 +174,20 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
         }}>Remove recipe</button>
       </div>
 
-      {logSheet && <CookLogSheet recipeId={r.id} log={logSheet === 'new' ? null : logSheet} onClose={() => setLogSheet(null)} onSaved={() => { setLogSheet(null); reload(); }} />}
+      {logSheet && (
+        <CookLogSheet
+          recipeId={r.id}
+          log={logSheet === 'new' ? null : logSheet}
+          onClose={() => setLogSheet(null)}
+          onSaved={(saved) => {
+            setLogSheet(null);
+            reload();
+            // A new or changed "What would you change?" note: offer to apply it to the recipe.
+            if (saved && ai) setApplying(saved);
+          }}
+        />
+      )}
+      {applying && <ApplyChangeSheet recipe={r} note={applying.note} logId={applying.logId} onClose={() => setApplying(null)} onSaved={() => { setApplying(null); reload(); }} />}
       {aiSheet === 'chat' && <ChatSheet recipe={r} onClose={() => setAiSheet(null)} />}
       {aiSheet === 'healthier' && <HealthierSheet recipe={r} onClose={() => setAiSheet(null)} onSaved={() => { setAiSheet(null); reload(); }} />}
       {planSheet && <AddToPlanSheet recipe={r} servings={servings} onClose={() => setPlanSheet(false)} />}
@@ -179,7 +195,7 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
   );
 }
 
-function CookLogSheet({ recipeId, log, onClose, onSaved }: { recipeId: string; log: CookLog | null; onClose: () => void; onSaved: () => void }) {
+function CookLogSheet({ recipeId, log, onClose, onSaved }: { recipeId: string; log: CookLog | null; onClose: () => void; onSaved: (change?: { logId: string; note: string }) => void }) {
   const [cookedOn, setCookedOn] = useState(log?.cooked_on ?? isoDate(new Date()));
   const [pickDate, setPickDate] = useState(false);
   const [rating, setRating] = useState<number | null>(log?.rating ?? null);
@@ -190,10 +206,18 @@ function CookLogSheet({ recipeId, log, onClose, onSaved }: { recipeId: string; l
     setBusy(true);
     // "How it went" is no longer asked; older logs keep theirs because it isn't sent.
     const payload = { cookedOn, rating, nextTime: nextTime.trim() || null };
-    if (log) await api.put(`/cook-logs/${log.id}`, payload);
-    else await api.post('/cook-logs', { ...payload, recipeId });
+    let logId = log?.id;
+    try {
+      if (log) await api.put(`/cook-logs/${log.id}`, payload);
+      else logId = (await api.post<{ id: string }>('/cook-logs', { ...payload, recipeId })).id;
+    } catch (e) {
+      toast((e as Error).message);
+      setBusy(false);
+      return;
+    }
     toast(log ? 'Log updated' : 'Cook logged');
-    onSaved();
+    const note = payload.nextTime;
+    onSaved(logId && note && note !== (log?.next_time ?? null) ? { logId, note } : undefined);
   }
 
   const today = cookedOn === isoDate(new Date());
