@@ -8,7 +8,7 @@ import { APPLY_SCHEMA, HEALTHIER_SCHEMA, type AiApply, IMPORT_SCHEMA, bodyFromAi
 import type { RecipeBody, RecipeDraft } from '../shared/recipe';
 
 // Imports are copy-and-tidy work, so they use Haiku: in a side-by-side test on real imports it was
-// as accurate as Opus at about 1/36th of the cost. "Make it healthier", applying cook-log changes and chat stay on Opus.
+// as accurate as Opus at about 1/36th of the cost. Applying cook-log changes also uses Haiku (Nick, 2026-11-29). "Make it healthier" and chat stay on Opus.
 export const MODEL = 'claude-opus-5-5';
 export const IMPORT_MODEL = 'claude-haiku-5-5';
 
@@ -157,6 +157,7 @@ const APPLY_SYSTEM = `You update a home recipe with a change the cook noted afte
 export async function aiApplyChange(env: Env, title: string, body: RecipeBody, note: string) {
   const out = parseJson<AiApply>(
     await call(env, {
+      model: IMPORT_MODEL,
       system: APPLY_SYSTEM,
       messages: [{ role: 'user', content: `<recipe>\n${recipeAsText(title, body)}\n</recipe>\n\n<cook_note>\n${note.trim().slice(0, 1000)}\n</cook_note>` }],
       schema: APPLY_SCHEMA,
