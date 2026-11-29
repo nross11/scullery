@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Recipe } from '../api';
 import { scaleIngredient } from '../../../shared/ingredients';
 import { flatIngredients } from '../../../shared/recipe';
-import { Sheet } from '../components/ui';
+import { Ico, Sheet } from '../components/ui';
 
 /** Keep the screen on while cooking. Uses the Wake Lock API (Safari on iOS 16.4+ supports it). */
 function useWakeLock() {
@@ -87,14 +87,14 @@ export default function CookMode({ recipe, factor, onClose }: { recipe: Recipe; 
   return (
     <div className="cook-mode">
       <div className="spread">
-        <button className="ghost" onClick={onClose}>✕ Done</button>
-        <span className="small muted">{awake ? 'Screen stays on' : ''}</span>
+        <button className="ghost" onClick={onClose}><Ico name="x" />Done</button>
+        <span className="small muted awake">{awake ? 'Screen on' : ''}</span>
         <button className="small" onClick={() => setShowIng(true)}>Ingredients</button>
       </div>
       <div className="progress" style={{ marginTop: 8 }}><div style={{ width: `${((i + 1) / steps.length) * 100}%` }} /></div>
       <div className="spread small muted" style={{ marginTop: 8 }}>
         <span className="step-count">Step {i + 1} of {steps.length}</span>
-        <span>{recipe.title}</span>
+        <span className="cook-title">{recipe.title}</span>
       </div>
       <div className="step-text" onClick={() => setI((x) => Math.min(steps.length - 1, x + 1))}>{step?.text}</div>
       {(stepTimer || timer) && (
@@ -104,16 +104,16 @@ export default function CookMode({ recipe, factor, onClose }: { recipe: Recipe; 
               <strong style={{ fontSize: '1.6rem', fontVariantNumeric: 'tabular-nums' }}>
                 {remaining === 0 ? "Time's up!" : `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`}
               </strong>
-              <button className="small" onClick={() => setTimer(null)}>Clear timer</button>
+              <button className="small" onClick={() => setTimer(null)}><Ico name="x" />Clear timer</button>
             </>
           ) : (
-            stepTimer && <button onClick={() => setTimer({ end: Date.now() + stepTimer * 1000, total: stepTimer })}>⏱ Start {stepTimer >= 3600 ? `${stepTimer / 3600} hr` : `${stepTimer / 60} min`} timer</button>
+            stepTimer && <button onClick={() => setTimer({ end: Date.now() + stepTimer * 1000, total: stepTimer })}><Ico name="clock" />Start {stepTimer >= 3600 ? `${stepTimer / 3600} hr` : `${stepTimer / 60} min`} timer</button>
           )}
         </div>
       )}
       <div className="nav">
-        <button disabled={i === 0} onClick={() => setI(i - 1)}>← Back</button>
-        {i < steps.length - 1 ? <button className="primary" onClick={() => setI(i + 1)}>Next →</button> : <button className="primary" onClick={onClose}>Finish</button>}
+        <button disabled={i === 0} onClick={() => setI(i - 1)}><Ico name="left" />Back</button>
+        {i < steps.length - 1 ? <button className="primary" onClick={() => setI(i + 1)}>Next<Ico name="right" /></button> : <button className="primary finish" onClick={onClose}><Ico name="check" />Finish</button>}
       </div>
       {showIng && (
         <Sheet title="Ingredients" onClose={() => setShowIng(false)}>

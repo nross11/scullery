@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, type CookLog, type Recipe } from '../api';
-import { Sheet, Spinner, StarInput, Stars, isoDate, minutes, prettyDate, toast, useLoad } from '../components/ui';
+import { Ico, Sheet, Spinner, Tick, StarInput, Stars, isoDate, minutes, prettyDate, toast, useLoad } from '../components/ui';
 import { scaleIngredient } from '../../../shared/ingredients';
 import { flatIngredients, flatSteps } from '../../../shared/recipe';
 import CookMode from './CookMode';
@@ -20,9 +20,9 @@ export function Scaler({ servings, setServings, base, label }: { servings: numbe
   const step = servings > 1 ? 1 : 0.5;
   return (
     <div className="scaler" aria-label="Servings">
-      <button onClick={() => setServings(Math.max(0.5, servings - step))} aria-label="Fewer servings">−</button>
+      <button onClick={() => setServings(Math.max(0.5, servings - step))} aria-label="Fewer servings"><Ico name="minus" /></button>
       <span>{servings} {label && servings === base ? label.replace(/^\d+\s*/, '') : servings === 1 ? 'serving' : 'servings'}</span>
-      <button onClick={() => setServings(servings + (servings >= 1 ? 1 : 0.5))} aria-label="More servings">+</button>
+      <button onClick={() => setServings(servings + (servings >= 1 ? 1 : 0.5))} aria-label="More servings"><Ico name="plus" /></button>
     </div>
   );
 }
@@ -67,7 +67,7 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
   return (
     <>
       <div className="spread" style={{ marginBottom: 8 }}>
-        <Link to="/" className="btn ghost small">← Recipes</Link>
+        <Link to="/" className="btn ghost small"><Ico name="left" />Recipes</Link>
         <div className="row">
           <Link to={`/recipes/${r.id}/edit`} className="btn small">Edit</Link>
         </div>
@@ -75,7 +75,7 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
       {r.imageUrl && (
         <div className="hero"><img src={r.imageUrl} alt="" referrerPolicy="no-referrer" onError={(e) => ((e.target as HTMLElement).parentElement!.style.display = 'none')} /></div>
       )}
-      <h1 className="recipe-title">{r.title}</h1>
+      <h1 className={`recipe-title${r.title.length > 32 ? ' long' : ''}`}>{r.title}</h1>
       {(totalTime || r.cookLogs.length > 0) && (
         <p className="meta-line">
           {totalTime ? <span><strong>{minutes(totalTime)}</strong></span> : null}
@@ -116,7 +116,7 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
                 const key = String(ii);
                 return (
                   <li key={key} className={checked.has(key) ? 'checked' : ''} onClick={() => toggle(key)}>
-                    <span className="tick">{checked.has(key) ? '✓' : ''}</span>
+                    <Tick on={checked.has(key)} />
                     <span>{scaleIngredient(ing, factor)}</span>
                   </li>
                 );
@@ -142,7 +142,7 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
       <section className="section">
         <div className="spread">
           <h2 style={{ margin: 0 }}>Cook log</h2>
-          <button className="small" onClick={() => setLogSheet('new')}>+ Log</button>
+          <button className="small" onClick={() => setLogSheet('new')}><Ico name="plus" />Log</button>
         </div>
         {!r.cookLogs.length && <p className="muted">No cooks logged yet. After you make it, rate it and note anything you'd change.</p>}
         <div style={{ marginTop: 12 }}>

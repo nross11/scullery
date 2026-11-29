@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Spinner, toast, useLoad } from '../components/ui';
+import { Ico, Spinner, toast, useLoad } from '../components/ui';
 import { ingredientsToText, lineDiff, stepsToText } from '../../../shared/editorText';
 import type { RecipeBody } from '../../../shared/recipe';
 
@@ -35,7 +35,7 @@ export default function History() {
   if (!data) return <Spinner />;
   return (
     <>
-      <Link to={`/recipes/${id}`} className="btn ghost small">← Back to recipe</Link>
+      <Link to={`/recipes/${id}`} className="btn ghost small"><Ico name="left" />Back to recipe</Link>
       <h1 style={{ marginTop: 10 }}>Version history</h1>
       <p className="muted small">Every save is kept. Restoring copies an old version forward, so nothing is ever lost.</p>
       <div className="card">
