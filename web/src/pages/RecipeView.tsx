@@ -5,7 +5,7 @@ import { Sheet, Spinner, StarInput, Stars, isoDate, minutes, prettyDate, toast, 
 import { scaleIngredient } from '../../../shared/ingredients';
 import { flatIngredients, flatSteps } from '../../../shared/recipe';
 import CookMode from './CookMode';
-import { ChatSheet, HealthierSheet } from './RecipeAi';
+import { ApplyChangeSheet, ChatSheet, HealthierSheet } from './RecipeAi';
 import { useMe } from '../App';
 
 export function useScale(base: number | null, initial?: number | null) {
@@ -36,9 +36,9 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
   const { servings, setServings, factor } = useScale(r?.body.servings ?? null, initialServings);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [logSheet, setLogSheet] = useState<CookLog | 'new' | null>(null);
-  const [historyFor, setHistoryFor] = useState<CookLog | null>(null);
   const [planSheet, setPlanSheet] = useState(false);
   const [aiSheet, setAiSheet] = useState<'healthier' | 'chat' | null>(null);
+  const [applying, setApplying] = useState<{ logId: string; note: string } | null>(null);
   const ai = !!useMe()?.ai;
 
   const totalTime = useMemo(() => {
@@ -63,14 +63,12 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
 
   const hasSteps = b.steps.some((g) => g.steps.length);
   const hasIngredients = b.ingredients.some((g) => g.items.length);
-  const sourceHost = r.sourceUrl ? (() => { try { return new URL(r.sourceUrl).hostname.replace(/^www\./, ''); } catch { return r.sourceUrl; } })() : null;
 
   return (
     <>
       <div className="spread" style={{ marginBottom: 8 }}>
         <Link to="/" className="btn ghost small">← Recipes</Link>
         <div className="row">
-          <Link to={`/recipes/${r.id}/history`} className="btn ghost small">History (v{r.versionNo})</Link>
           <Link to={`/recipes/${r.id}/edit`} className="btn small">Edit</Link>
         </div>
       </div>
@@ -78,18 +76,19 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
         <div className="hero"><img src={r.imageUrl} alt="" referrerPolicy="no-referrer" onError={(e) => ((e.target as HTMLElement).parentElement!.style.display = 'none')} /></div>
       )}
       <h1 className="recipe-title">{r.title}</h1>
+      {(totalTime || r.cookLogs.length > 0) && (
+        <p className="meta-line">
+          {totalTime ? <span><strong>{minutes(totalTime)}</strong></span> : null}
+          {totalTime && r.cookLogs.length ? <span aria-hidden="true">·</span> : null}
+          {r.cookLogs.length ? <span>Cooked {r.cookLogs.length}×</span> : null}
+        </p>
+      )}
       {b.description && <p className="muted">{b.description}</p>}
       {!!r.tags.length && (
         <div className="chips" style={{ marginBottom: 6 }}>
           {r.tags.map((t) => <Link key={t} to={`/?tag=${encodeURIComponent(t)}`} className="chip">{t}</Link>)}
         </div>
       )}
-      <div className="facts">
-        {b.prepMinutes ? <div className="fact">Prep<strong>{minutes(b.prepMinutes)}</strong></div> : null}
-        {b.cookMinutes ? <div className="fact">Cook<strong>{minutes(b.cookMinutes)}</strong></div> : null}
-        {totalTime ? <div className="fact">Total<strong>{minutes(totalTime)}</strong></div> : null}
-        {r.cookLogs.length ? <div className="fact">Cooked<strong>{r.cookLogs.length}×</strong></div> : null}
-      </div>
       <div className="action-bar">
         {hasSteps && <Link to={`/recipes/${r.id}/cook${servings && servings !== b.servings ? `?servings=${servings}` : ''}`} className="btn btn-primary">Start cooking</Link>}
         <button onClick={() => setLogSheet('new')}>Log a cook</button>
@@ -105,7 +104,7 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
         </div>
       )}
 
-      <div className="two-col">
+      <div className="two-col recipe-page">
         {hasIngredients && (
           <section className="ingredients">
             <div className="spread" style={{ marginBottom: 6 }}>
@@ -140,18 +139,12 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
         </section>
       )}
 
-      {r.sourceUrl && (
-        <p className="small muted section">
-          Source: <a href={r.sourceUrl} target="_blank" rel="noreferrer">{sourceHost}</a>{b.author ? ` · ${b.author}` : ''}
-        </p>
-      )}
-
       <section className="section">
         <div className="spread">
           <h2 style={{ margin: 0 }}>Cook log</h2>
           <button className="small" onClick={() => setLogSheet('new')}>+ Log</button>
         </div>
-        {!r.cookLogs.length && <p className="muted">No cooks logged yet. After you make it, note how it went and what to change.</p>}
+        {!r.cookLogs.length && <p className="muted">No cooks logged yet. After you make it, rate it and note anything you'd change.</p>}
         <div style={{ marginTop: 12 }}>
           {r.cookLogs.map((l) => (
             <div key={l.id} className="log">
@@ -159,13 +152,14 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
                 <strong>{prettyDate(l.cooked_on)}</strong>
                 <Stars value={l.rating} />
               </div>
-              <div className="small muted">{l.author_name ?? ''}{l.version_no ? ` · recipe v${l.version_no}` : ''}</div>
+              {l.author_name && <div className="small muted">{l.author_name}</div>}
               {l.how_it_went && <p style={{ margin: '6px 0', whiteSpace: 'pre-wrap' }}>{l.how_it_went}</p>}
-              {l.next_time && <p style={{ margin: '6px 0', whiteSpace: 'pre-wrap' }}><strong>Next time:</strong> {l.next_time}</p>}
+              {l.next_time && <p style={{ margin: '6px 0', whiteSpace: 'pre-wrap' }}><strong>Change:</strong> {l.next_time}</p>}
               <div className="row">
                 <button className="ghost small" onClick={() => setLogSheet(l)}>Edit</button>
-                {l.next_time && <Link className="btn ghost small" to={`/recipes/${r.id}/edit?fromLog=${l.id}`}>Apply to recipe</Link>}
-                {l.revisions > 0 && <button className="ghost small" onClick={() => setHistoryFor(l)}>Edit history ({l.revisions})</button>}
+                {l.next_time && (ai
+                  ? <button className="ghost small" onClick={() => setApplying({ logId: l.id, note: l.next_time! })}>Apply to recipe</button>
+                  : <Link className="btn ghost small" to={`/recipes/${r.id}/edit?fromLog=${l.id}`}>Apply to recipe</Link>)}
               </div>
             </div>
           ))}
@@ -180,8 +174,20 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
         }}>Remove recipe</button>
       </div>
 
-      {logSheet && <CookLogSheet recipeId={r.id} log={logSheet === 'new' ? null : logSheet} onClose={() => setLogSheet(null)} onSaved={() => { setLogSheet(null); reload(); }} />}
-      {historyFor && <LogHistorySheet log={historyFor} onClose={() => setHistoryFor(null)} onRestored={() => { setHistoryFor(null); reload(); }} />}
+      {logSheet && (
+        <CookLogSheet
+          recipeId={r.id}
+          log={logSheet === 'new' ? null : logSheet}
+          onClose={() => setLogSheet(null)}
+          onSaved={(saved) => {
+            setLogSheet(null);
+            reload();
+            // A new or changed "What would you change?" note: offer to apply it to the recipe.
+            if (saved && ai) setApplying(saved);
+          }}
+        />
+      )}
+      {applying && <ApplyChangeSheet recipe={r} note={applying.note} logId={applying.logId} onClose={() => setApplying(null)} onSaved={() => { setApplying(null); reload(); }} />}
       {aiSheet === 'chat' && <ChatSheet recipe={r} onClose={() => setAiSheet(null)} />}
       {aiSheet === 'healthier' && <HealthierSheet recipe={r} onClose={() => setAiSheet(null)} onSaved={() => { setAiSheet(null); reload(); }} />}
       {planSheet && <AddToPlanSheet recipe={r} servings={servings} onClose={() => setPlanSheet(false)} />}
@@ -189,50 +195,43 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
   );
 }
 
-function CookLogSheet({ recipeId, log, onClose, onSaved }: { recipeId: string; log: CookLog | null; onClose: () => void; onSaved: () => void }) {
+function CookLogSheet({ recipeId, log, onClose, onSaved }: { recipeId: string; log: CookLog | null; onClose: () => void; onSaved: (change?: { logId: string; note: string }) => void }) {
   const [cookedOn, setCookedOn] = useState(log?.cooked_on ?? isoDate(new Date()));
+  const [pickDate, setPickDate] = useState(false);
   const [rating, setRating] = useState<number | null>(log?.rating ?? null);
-  const [howItWent, setHow] = useState(log?.how_it_went ?? '');
   const [nextTime, setNext] = useState(log?.next_time ?? '');
   const [busy, setBusy] = useState(false);
 
   async function save() {
     setBusy(true);
-    const payload = { cookedOn, rating, howItWent: howItWent.trim() || null, nextTime: nextTime.trim() || null };
-    if (log) await api.put(`/cook-logs/${log.id}`, payload);
-    else await api.post('/cook-logs', { ...payload, recipeId });
+    // "How it went" is no longer asked; older logs keep theirs because it isn't sent.
+    const payload = { cookedOn, rating, nextTime: nextTime.trim() || null };
+    let logId = log?.id;
+    try {
+      if (log) await api.put(`/cook-logs/${log.id}`, payload);
+      else logId = (await api.post<{ id: string }>('/cook-logs', { ...payload, recipeId })).id;
+    } catch (e) {
+      toast((e as Error).message);
+      setBusy(false);
+      return;
+    }
     toast(log ? 'Log updated' : 'Cook logged');
-    onSaved();
+    const note = payload.nextTime;
+    onSaved(logId && note && note !== (log?.next_time ?? null) ? { logId, note } : undefined);
   }
 
+  const today = cookedOn === isoDate(new Date());
   return (
     <Sheet title={log ? 'Edit cook log' : 'Log a cook'} onClose={onClose}>
-      <div className="field"><label>Date</label><input type="date" value={cookedOn} onChange={(e) => setCookedOn(e.target.value)} /></div>
+      {pickDate
+        ? <div className="field"><label>Date</label><input type="date" value={cookedOn} onChange={(e) => setCookedOn(e.target.value)} /></div>
+        : <p className="small muted" style={{ marginTop: 0 }}>Cooked {today ? 'today' : prettyDate(cookedOn)} · <button type="button" className="ghost small" style={{ padding: 0, minHeight: 0 }} onClick={() => setPickDate(true)}>change date</button></p>}
       <div className="field"><label>Rating</label><StarInput value={rating} onChange={setRating} /></div>
-      <div className="field"><label>How did it go?</label><textarea value={howItWent} onChange={(e) => setHow(e.target.value)} placeholder="Too salty, kids loved it, took longer than it said…" /></div>
-      <div className="field"><label>What to change next time</label><textarea value={nextTime} onChange={(e) => setNext(e.target.value)} placeholder="Half the chilli, roast 10 min longer…" /></div>
+      <div className="field"><label>What would you change?</label><textarea value={nextTime} onChange={(e) => setNext(e.target.value)} placeholder="Less salt, add a chilli, roast 10 min longer…" /></div>
       <div className="row">
         <button className="primary" disabled={busy} onClick={save}>Save</button>
-        {log && <button className="danger" disabled={busy} onClick={async () => { if (confirm('Delete this log entry? It stays in edit history.')) { await api.del(`/cook-logs/${log.id}`); onSaved(); } }}>Delete</button>}
+        {log && <button className="danger" disabled={busy} onClick={async () => { if (confirm('Delete this log entry?')) { await api.del(`/cook-logs/${log.id}`); onSaved(); } }}>Delete</button>}
       </div>
-    </Sheet>
-  );
-}
-
-function LogHistorySheet({ log, onClose, onRestored }: { log: CookLog; onClose: () => void; onRestored: () => void }) {
-  const { data } = useLoad(() => api.get<{ revisions: { id: string; edited_at: string; editor_name: string | null; snapshot: any }[] }>(`/cook-logs/${log.id}/revisions`), [log.id]);
-  return (
-    <Sheet title="Cook log edit history" onClose={onClose}>
-      {!data && <Spinner />}
-      {data?.revisions.map((rev) => (
-        <div key={rev.id} className="log">
-          <div className="small muted">Before edit on {new Date(rev.edited_at).toLocaleString()}{rev.editor_name ? ` by ${rev.editor_name}` : ''}</div>
-          <div className="spread"><strong>{prettyDate(rev.snapshot.cooked_on)}</strong><Stars value={rev.snapshot.rating} /></div>
-          {rev.snapshot.how_it_went && <p style={{ margin: '4px 0' }}>{rev.snapshot.how_it_went}</p>}
-          {rev.snapshot.next_time && <p style={{ margin: '4px 0' }}><strong>Next time:</strong> {rev.snapshot.next_time}</p>}
-          <button className="small" onClick={async () => { await api.post(`/cook-logs/${log.id}/revisions/${rev.id}/restore`); toast('Restored'); onRestored(); }}>Restore this</button>
-        </div>
-      ))}
     </Sheet>
   );
 }

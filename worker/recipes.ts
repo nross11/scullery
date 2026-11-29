@@ -3,7 +3,7 @@ import type { AppEnv, Env } from './types';
 import { id, normTag, now } from './util';
 import { importFromHtml } from '../shared/importer';
 import { htmlToText, youtubeDescription } from '../shared/aiRecipe';
-import { AiError, aiChat, aiEnabled, aiHealthier, aiImport, type ChatTurn, type ImageInput } from './ai';
+import { AiError, aiApplyChange, aiChat, aiEnabled, aiHealthier, aiImport, type ChatTurn, type ImageInput } from './ai';
 import { emptyBody, sourceKindOf, type RecipeBody, type RecipeDraft } from '../shared/recipe';
 
 export const recipeRoutes = new Hono<AppEnv>();
@@ -326,6 +326,21 @@ recipeRoutes.post('/:id/ai/healthier', async (c) => {
   const { goal } = await c.req.json<{ goal?: string }>().catch(() => ({ goal: undefined }));
   try {
     return c.json({ basedOnVersion: r.version_no, ...(await aiHealthier(c.env, r.title, JSON.parse(r.body), goal)) });
+  } catch (e) {
+    if (e instanceof AiError) return c.json({ error: e.message }, e.status as 400);
+    throw e;
+  }
+});
+
+/** Ask Claude to apply a cook-log change. Nothing is saved: the app shows it and saves it as a new version if accepted. */
+recipeRoutes.post('/:id/ai/apply', async (c) => {
+  const user = c.get('user');
+  const r = await loadRecipe(c.env, user.household_id, c.req.param('id'));
+  if (!r) return c.json({ error: 'not found' }, 404);
+  const { note } = await c.req.json<{ note?: string }>().catch(() => ({ note: undefined }));
+  if (!note?.trim()) return c.json({ error: 'No change to apply.' }, 400);
+  try {
+    return c.json({ basedOnVersion: r.version_no, ...(await aiApplyChange(c.env, r.title, JSON.parse(r.body), note)) });
   } catch (e) {
     if (e instanceof AiError) return c.json({ error: e.message }, e.status as 400);
     throw e;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, type Recipe } from '../api';
 import { Spinner, prettyDate, toast, useLoad } from '../components/ui';
+import { ListEditor } from '../components/ListEditor';
 import { ingredientsToText, stepsToText, textToIngredients, textToSteps } from '../../../shared/editorText';
 import type { RecipeBody } from '../../../shared/recipe';
 
@@ -43,7 +44,6 @@ export default function RecipeEdit() {
       tags: r.tags.join(', '),
       imageUrl: r.imageUrl ?? '',
       sourceUrl: r.sourceUrl ?? '',
-      changeNote: '',
     });
   }, [r, f]);
 
@@ -72,7 +72,7 @@ export default function RecipeEdit() {
       tags: f.tags.split(',').map((t) => t.trim()).filter(Boolean),
       imageUrl: f.imageUrl.trim() || null,
       sourceUrl: f.sourceUrl.trim() || null,
-      changeNote: f.changeNote.trim() || (log ? `Changes from cook on ${prettyDate(log.cooked_on)}` : undefined),
+      changeNote: log ? `Changes from cook on ${prettyDate(log.cooked_on)}` : undefined,
       fromCookLogId: log?.id,
     });
     toast('Saved');
@@ -121,7 +121,7 @@ export default function RecipeEdit() {
         <div className="card" style={{ marginBottom: 16, borderColor: 'var(--terracotta)' }}>
           <strong>Your notes from {prettyDate(log.cooked_on)}</strong>
           {log.how_it_went && <p style={{ margin: '6px 0' }}>{log.how_it_went}</p>}
-          <p style={{ margin: '6px 0' }}><strong>Next time:</strong> {log.next_time}</p>
+          <p style={{ margin: '6px 0' }}><strong>Change:</strong> {log.next_time}</p>
           <p className="hint">Edit the ingredients or steps below to apply these. The change is saved as a new version linked to this cook.</p>
           <button className="small" onClick={appendNote}>Just add to recipe notes</button>
         </div>
@@ -148,13 +148,11 @@ export default function RecipeEdit() {
       </div>
       <div className="field">
         <label>Ingredients</label>
-        <textarea style={{ minHeight: 200 }} value={f.ingredients} onChange={set('ingredients')} placeholder={'2 cups flour\n1 tsp salt\n400g tinned tomatoes'} />
-        <p className="hint">One per line. Start a line with # to make a section, like "# For the sauce".</p>
+        <ListEditor label="Ingredient" value={f.ingredients} onChange={(v) => setF({ ...f, ingredients: v })} placeholder="400g tinned tomatoes" />
       </div>
       <div className="field">
         <label>Method</label>
-        <textarea style={{ minHeight: 240 }} value={f.steps} onChange={set('steps')} placeholder={'Preheat the oven to 200°C.\nMix the dry ingredients.'} />
-        <p className="hint">One step per line. # for sections works here too.</p>
+        <ListEditor label="Step" numbered value={f.steps} onChange={(v) => setF({ ...f, steps: v })} placeholder="Preheat the oven to 200°C." />
       </div>
       <div className="field"><label>Notes</label><textarea value={f.notes} onChange={set('notes')} /></div>
       <div className="field"><label>Tags</label><input value={f.tags} onChange={set('tags')} placeholder="dinner, vegetarian, quick" /><p className="hint">Separate with commas.</p></div>
@@ -170,8 +168,8 @@ export default function RecipeEdit() {
       </div>
       <div className="field"><label>Source link</label><input type="url" value={f.sourceUrl} onChange={set('sourceUrl')} /></div>
       {f.rawText && <div className="field"><label>Saved caption</label><textarea value={f.rawText} onChange={set('rawText')} /><p className="hint">Clear this once you've tidied it up.</p></div>}
-      <div className="field"><label>What changed? (optional)</label><input value={f.changeNote} onChange={set('changeNote')} placeholder={log ? 'Changes from cook log' : 'e.g. less sugar, added garlic'} /><p className="hint">Shown in version history.</p></div>
       <button className="primary" disabled={busy} onClick={save}>Save</button>
+      <p className="small section"><Link to={`/recipes/${r.id}/history`}>Earlier versions</Link></p>
     </>
   );
 }

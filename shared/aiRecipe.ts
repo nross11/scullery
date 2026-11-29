@@ -69,6 +69,26 @@ export const HEALTHIER_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+export const APPLY_SCHEMA = {
+  type: 'object',
+  properties: {
+    applicable: { type: 'boolean', description: 'false if the note is not a change to the recipe (e.g. "kids loved it") or is too vague to apply.' },
+    problem: { ...nullable('string'), description: 'When applicable is false, one short plain sentence saying why. Otherwise null.' },
+    changes: { type: 'array', items: { type: 'string' }, description: 'Each edit you made, in plain words, e.g. "Halved the salt in step 2".' },
+    summary: { type: 'string', description: 'A short change note for version history, under 80 characters.' },
+    ...recipeProps,
+  },
+  required: ['applicable', 'problem', 'changes', 'summary', ...recipeRequired],
+  additionalProperties: false,
+} as const;
+
+export interface AiApply extends AiRecipeFields {
+  applicable: boolean;
+  problem: string | null;
+  changes: string[];
+  summary: string;
+}
+
 export interface AiRecipeFields {
   title: string;
   description: string | null;
