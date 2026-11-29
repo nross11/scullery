@@ -132,6 +132,9 @@ export async function importUrl(env: Env, url?: string | null, text?: string | n
     /* site unreachable: fall through to a manual draft */
   }
   const result: ImportOutcome = { ...importFromHtml(html, url, text), fetched };
+  // Imports don't keep a photo: video covers were mostly blurry or had a play button on them.
+  // A photo added by hand on the edit screen still shows on the recipe.
+  result.draft.imageUrl = null;
   // A proper schema.org recipe is free and exact, so only call Claude when there isn't one.
   if (result.structured) return result;
   const kind = result.draft.sourceKind;
