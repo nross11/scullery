@@ -26,7 +26,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /\.shortcut$/],
         runtimeCaching: [
           // Recently viewed recipes stay readable with a weak kitchen signal.
           { urlPattern: ({ url }) => url.pathname.startsWith('/api/recipes'), handler: 'NetworkFirst', options: { cacheName: 'api-recipes', networkTimeoutSeconds: 4, expiration: { maxEntries: 200 } } },

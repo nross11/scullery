@@ -61,30 +61,13 @@ Open your Scullery URL on each iPhone in Safari, sign in, then tap **Share → A
 
 **Adding someone later:** run `npx wrangler secret put ALLOWED_EMAILS` again with their email added (and add them as a Google test user). Everyone on the list shares the same recipes.
 
-### 3. iPhone share sheet Shortcuts
+### 3. iPhone share sheet Shortcut
 
-iOS doesn't let web apps appear in the share sheet, so two small Shortcuts send things to Scullery instead. One is for links and text, and one is for screenshots. With the Claude key set, the recipe is written for you and saved. You get a notification and don't need to open the app.
+iOS doesn't let web apps appear in the share sheet, so a Shortcut sends links and text to Scullery instead.
 
-First, in Scullery go to **Settings → Create a key** and copy the key.
+On each iPhone, in Scullery go to **Settings → iPhone sharing**: tap **Create key**, tap **Add to iPhone**, and paste the key when the Shortcut asks for it.
 
-**Shortcut 1: Save to Scullery** (links and text)
-
-In the **Shortcuts** app, tap **+**, name it **Save to Scullery**, and add:
-
-1. Tap the **ⓘ** button at the bottom and turn on **Show in Share Sheet**. Back in the editor, tap the blue **Images and 18 more** at the top and leave only **URLs** and **Text** ticked.
-2. Add **Get Contents of URL**:
-   - URL: `https://<your Scullery URL>/api/share`
-   - Tap **Show More**. Set Method to **POST**.
-   - Headers: add `Authorization`, with the value `Bearer <your key>` (the word Bearer, a space, then the key).
-   - Request Body: **JSON**. Add a **Text** field named `text`, and set its value to the **Shortcut Input** variable.
-3. Add **Get Dictionary Value**: get the **Value** for key `message` in **Contents of URL**.
-4. Add **Show Notification** with the **Dictionary Value**.
-
-**Shortcut 2: Screenshot to Scullery** (for posts whose caption Scullery can't read)
-
-The same steps with three differences: in step 1, leave only **Images** ticked. In step 2, set Request Body to **Form**, add a **File** field named `image`, and set it to **Shortcut Input**. Name it **Screenshot to Scullery**.
-
-**Using them:** in Instagram, TikTok, YouTube or Safari, tap **Share** (for Instagram, the paper plane, then **Share to…** or **More**), then **Save to Scullery**. Wait 10 to 30 seconds for the notification. If it says it couldn't read the recipe, take a screenshot of the caption, tap the screenshot thumbnail, tap **Share**, then **Screenshot to Scullery**.
+The Shortcut is `web/public/Save to Scullery.shortcut`. It's built by `scripts/make-shortcut.py` (which writes the URL, the `Authorization` header and the "Paste your Scullery key" import question) and signed on a Mac with `shortcuts sign --mode anyone`. It holds no key. The server accepts the key with or without `Bearer `.
 
 ### 4. Claude (optional AI features)
 
