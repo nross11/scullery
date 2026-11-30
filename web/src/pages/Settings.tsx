@@ -4,7 +4,7 @@ import { useMe, TopBar } from '../App';
 import { useLoad } from '../components/ui';
 
 /** iCloud link to the shared "Save to Scullery" Shortcut. It asks for the key when added, so it holds no key itself. */
-const SHORTCUT_URL = 'https://www.icloud.com/shortcuts/d2a1a3ca826f4b68aa52d8e3d32016b5';
+const SHORTCUT_URL = 'https://www.icloud.com/shortcuts/ff10907ed909476a90f2911797db41a1';
 
 export default function Settings() {
   const me = useMe();
