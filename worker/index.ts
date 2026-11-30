@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { AppEnv } from './types';
 import { authRoutes, createApiToken, requireUser } from './auth';
-import { createRecipe, importUrl, recipeRoutes } from './recipes';
+import { createRecipe, importUrl, noRecipeMessage, recipeRoutes } from './recipes';
 import { cookLogRoutes, planRoutes, shoppingRoutes } from './planning';
 import { id } from './util';
 import { aiEnabled, type ImageInput } from './ai';
@@ -76,6 +76,11 @@ app.post('/share', async (c) => {
   }
   if (!url && !text && !images.length) return c.json({ error: 'nothing shared', message: 'Nothing came through to save.' }, 400);
   const result = await importUrl(c.env, url, text, images);
+  if (result.noRecipe) {
+    // Nothing is saved. Swap the in-app advice ("paste it in") for advice that works from the share sheet.
+    const message = /find a recipe/.test(result.noRecipe) ? noRecipeMessage(result.draft.sourceKind, 'share') : result.noRecipe;
+    return c.json({ saved: false, message });
+  }
   const rid = await createRecipe(c.env, c.get('user'), { ...result.draft, tags: result.draft.tags ?? [] } as any);
   const link = new URL(result.structured ? `/recipes/${rid}` : `/recipes/${rid}/edit?${result.ai ? 'ai=1' : 'tidy=1'}`, c.req.url).toString();
   const message = result.structured || result.ai

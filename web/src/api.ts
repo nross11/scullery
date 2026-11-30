@@ -65,7 +65,7 @@ export interface Recipe {
   imageUrl: string | null; tags: string[]; cookLogs: CookLog[]; createdAt: string; updatedAt: string;
 }
 
-export interface ImportResponse { structured: boolean; fetched: boolean; draft: RecipeDraft; ai?: boolean; guessed?: string[]; aiNote?: string }
+export interface ImportResponse { structured: boolean; fetched: boolean; draft: RecipeDraft; ai?: boolean; guessed?: string[]; aiNote?: string; noRecipe?: string }
 
 export interface ImageInput { mediaType: 'image/jpeg'; data: string }
 
