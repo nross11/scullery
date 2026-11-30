@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Spinner, useLoad } from '../components/ui';
+import { Ico, Spinner, Tick, useLoad } from '../components/ui';
 import { TopBar } from '../App';
 import { formatQuantity } from '../../../shared/ingredients';
 
@@ -29,7 +29,7 @@ export default function Shopping() {
       {data?.map((l) => (
         <Link key={l.id} to={`/shopping/${l.id}`} className="plan-item" style={{ textDecoration: 'none', color: 'inherit' }}>
           <div className="grow"><strong>{l.name}</strong><div className="small muted">{l.done}/{l.total} ticked</div></div>
-          <span className="muted">›</span>
+          <span className="chev"><Ico name="right" /></span>
         </Link>
       ))}
     </>
@@ -68,7 +68,7 @@ export function ShoppingListView() {
   return (
     <>
       <div className="spread" style={{ marginBottom: 8 }}>
-        <Link to="/shopping" className="btn ghost small">← Lists</Link>
+        <Link to="/shopping" className="btn ghost small"><Ico name="left" />Lists</Link>
         <button className="ghost small" onClick={() => setHideDone(!hideDone)}>{hideDone ? 'Show ticked' : 'Hide ticked'}</button>
       </div>
       <h1>{data.name}</h1>
@@ -81,12 +81,13 @@ export function ShoppingListView() {
           <h3>{g.aisle}</h3>
           {g.items.map((it) => (
             <label key={it.id} className={`shop-item ${it.checked ? 'checked' : ''}`} style={{ margin: 0, fontWeight: 400, fontSize: '1rem', color: 'inherit' }}>
-              <input type="checkbox" checked={!!it.checked} onChange={() => toggle(it)} />
+              <input type="checkbox" className="sr-only" checked={!!it.checked} onChange={() => toggle(it)} />
+              <Tick on={!!it.checked} />
               <span className="label">
                 {it.quantity ? <strong>{formatQuantity(it.quantity)}{it.unit ? ` ${it.unit}` : ''} </strong> : null}{it.name}
                 {!!it.sources.length && <div className="src">{it.sources.join(', ')}</div>}
               </span>
-              <button className="ghost small" aria-label="Remove" onClick={async (e) => { e.preventDefault(); await api.del(`/shopping/${id}/items/${it.id}`); setItems(list.filter((x) => x.id !== it.id)); }}>✕</button>
+              <button className="ghost small icon-btn remove" aria-label="Remove" onClick={async (e) => { e.preventDefault(); await api.del(`/shopping/${id}/items/${it.id}`); setItems(list.filter((x) => x.id !== it.id)); }}><Ico name="x" /></button>
             </label>
           ))}
         </div>

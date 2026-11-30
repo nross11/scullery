@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, type RecipeSummary } from '../api';
-import { Stars, Spinner, useLoad } from '../components/ui';
+import { Ico, Stars, Spinner, useLoad } from '../components/ui';
 import { TopBar } from '../App';
 
 export default function RecipeList() {
@@ -25,7 +25,7 @@ export default function RecipeList() {
   return (
     <>
       <TopBar>
-        <Link to="/add" className="btn btn-primary small">+ Add</Link>
+        <Link to="/add" className="btn btn-primary small"><Ico name="plus" />Add</Link>
       </TopBar>
       <h1 className="headline">What's for<br /><span className="neon">dinner?</span></h1>
       <div className="row" style={{ marginBottom: 12, flexWrap: 'nowrap' }}>

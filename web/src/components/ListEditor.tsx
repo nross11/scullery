@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Ico } from './ui';
 
 /**
  * Edits a list as one row per item, with a bullet or a step number in front of each.
@@ -111,13 +112,13 @@ export function ListEditor({ value, onChange, numbered, placeholder, label }: {
               onPaste={(e) => onPaste(i, e)}
             />
             {rows.length > 1 && (
-              <button type="button" className="ghost le-remove" aria-label={`Remove ${label.toLowerCase()} ${i + 1}`} tabIndex={-1} onClick={() => remove(i)}>✕</button>
+              <button type="button" className="ghost le-remove" aria-label={`Remove ${label.toLowerCase()} ${i + 1}`} tabIndex={-1} onClick={() => remove(i)}><Ico name="x" /></button>
             )}
           </div>
         );
       })}
       <button type="button" className="ghost small le-add" onClick={() => { commit([...rows, '']); setFocus({ i: rows.length, pos: 0 }); }}>
-        + Add {numbered ? 'step' : 'ingredient'}
+        <Ico name="plus" />Add {numbered ? 'step' : 'ingredient'}
       </button>
     </div>
   );

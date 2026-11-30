@@ -23,7 +23,7 @@ export function Sheet({ onClose, children, title }: { onClose: () => void; child
       <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="spread" style={{ marginBottom: 10 }}>
           <h2 style={{ margin: 0 }}>{title}</h2>
-          <button className="ghost" onClick={onClose} aria-label="Close">✕</button>
+          <button className="ghost icon-btn" onClick={onClose} aria-label="Close"><Ico name="x" /></button>
         </div>
         {children}
       </div>
@@ -110,6 +110,29 @@ export const Icon = {
   basket: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 10h18l-2 10H5L3 10z" /><path d="M8 10l4-6 4 6" /></svg>,
   gear: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" strokeLinecap="round" /></svg>,
 };
+
+/** Bold drawn icons for buttons and ticks (thick rounded strokes, to sit with the heavy headings and the pot logo). */
+const GLYPHS = {
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  x: <path d="M6 6l12 12M18 6L6 18" />,
+  left: <path d="M15 5l-7 7 7 7" />,
+  right: <path d="M9 5l7 7-7 7" />,
+  minus: <path d="M6 12h12" />,
+  plus: <path d="M12 6v12M6 12h12" />,
+  clock: <><circle cx="12" cy="13.5" r="7.5" /><path d="M12 10v3.5l2.5 2M9.5 2.5h5" /></>,
+};
+export function Ico({ name, size }: { name: keyof typeof GLYPHS; size?: number }) {
+  return (
+    <svg className="ic" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {GLYPHS[name]}
+    </svg>
+  );
+}
+
+/** Round tick used for ingredients and shopping items. */
+export function Tick({ on }: { on: boolean }) {
+  return <span className="tick" aria-hidden="true">{on && <Ico name="check" />}</span>;
+}
 
 /** Recipe photo with a warm placeholder when there's no image or it fails to load. */
 export function Thumb({ src, title, className }: { src: string | null; title: string; className?: string }) {

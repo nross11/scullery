@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, type PlanEntry, type RecipeSummary } from '../api';
-import { Sheet, Spinner, isoDate, toast, useLoad } from '../components/ui';
+import { Ico, Sheet, Spinner, isoDate, toast, useLoad } from '../components/ui';
 import { TopBar } from '../App';
 
 /** The plan is a rolling 7 days starting today. */
@@ -38,9 +38,9 @@ export default function Planner() {
     <>
       <TopBar />
       <div className="spread" style={{ marginBottom: 12 }}>
-        <button className="small" onClick={() => shift(-1)} aria-label="Previous week">←</button>
+        <button className="small icon-btn" onClick={() => shift(-1)} aria-label="Previous week"><Ico name="left" /></button>
         <h2 style={{ margin: 0 }}>{days[0].toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – {days[6].toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</h2>
-        <button className="small" onClick={() => shift(1)} aria-label="Next week">→</button>
+        <button className="small icon-btn" onClick={() => shift(1)} aria-label="Next week"><Ico name="right" /></button>
       </div>
       {from !== today && (
         <div style={{ textAlign: 'center', marginTop: -6, marginBottom: 10 }}>
@@ -55,7 +55,7 @@ export default function Planner() {
           <div key={iso} className={`week-day ${iso === today ? 'today' : ''}`}>
             <div className="day-label">
               <span>{d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' })}{iso === today ? ' · today' : ''}</span>
-              <button className="ghost small" onClick={() => setAdding(iso)}>+ Add</button>
+              <button className="ghost small" onClick={() => setAdding(iso)}><Ico name="plus" />Add</button>
             </div>
             {items.map((p) => (
               <div key={p.id} className="plan-item">
@@ -63,7 +63,7 @@ export default function Planner() {
                   {p.recipe_id ? <Link to={`/recipes/${p.recipe_id}`}>{p.recipe_title}</Link> : <strong>{p.note}</strong>}
                   <div className="small muted">{p.meal}{p.servings ? ` · ${p.servings} servings` : ''}</div>
                 </div>
-                <button className="ghost small" aria-label="Remove" onClick={async () => { await api.del(`/plan/${p.id}`); reload(); }}>✕</button>
+                <button className="ghost small icon-btn remove" aria-label="Remove" onClick={async () => { await api.del(`/plan/${p.id}`); reload(); }}><Ico name="x" /></button>
               </div>
             ))}
           </div>
