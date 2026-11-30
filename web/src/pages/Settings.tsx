@@ -41,11 +41,11 @@ export default function Settings() {
 
       <div className="card stack section">
         <h2>iPhone sharing</h2>
-        <p className="small">Share a post or link from Instagram, TikTok, YouTube or Safari straight into Scullery. Set it up once on each iPhone:</p>
+        <p className="small">Save recipes from Instagram, TikTok, YouTube or Safari. Do this once on each iPhone:</p>
         <div className="steps">
           <ol>
             <li>
-              <p>Create your key. It's copied for you.</p>
+              <p>Tap <strong>Create key</strong>.</p>
               <button className="primary" onClick={createKey}>Create key</button>
               {newToken && (
                 <div className="card stack" style={{ background: 'var(--paper)', marginTop: 10 }}>
@@ -58,19 +58,19 @@ export default function Settings() {
               )}
             </li>
             <li>
-              <p>Add the Save to Scullery Shortcut.</p>
+              <p>Tap <strong>Add to iPhone</strong>, then <strong>Add Shortcut</strong>.</p>
               {SHORTCUT_URL
                 ? <a className="btn btn-hot" href={SHORTCUT_URL} target="_blank" rel="noreferrer">Add to iPhone</a>
                 : <p className="hint">The Shortcut link isn't ready yet.</p>}
             </li>
             <li>
-              <p>When it asks for <strong>your Scullery key</strong>, paste it and tap <strong>Done</strong>.</p>
+              <p>Tap the key box, tap <strong>Paste</strong>, then tap <strong>Done</strong>.</p>
             </li>
           </ol>
         </div>
         <p className="hint">
-          <strong>To use it:</strong> tap Share (in Instagram, the paper plane, then <strong>Share to…</strong>), then <strong>Save to Scullery</strong>.
-          To move it to the top of that list, scroll to the bottom, tap <strong>Edit Actions…</strong>, tap the green + next to Save to Scullery and drag it to the top.
+          <strong>To save a recipe:</strong> in Instagram, tap the paper plane, then <strong>Share to…</strong>, then <strong>Save to Scullery</strong>.<br />
+          <strong>To put it first in that list:</strong> scroll to the bottom, tap <strong>Edit Actions…</strong>, tap the green <strong>+</strong> next to Save to Scullery, then tap <strong>Done</strong>.
         </p>
         {!!tokens.data?.length && (
           <div>
