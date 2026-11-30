@@ -3,10 +3,26 @@ import { api } from '../api';
 import { useMe, TopBar } from '../App';
 import { useLoad } from '../components/ui';
 
+/** iCloud link to the shared "Save to Scullery" Shortcut. It asks for the key when added, so it holds no key itself. */
+const SHORTCUT_URL = '';
+
 export default function Settings() {
   const me = useMe();
   const tokens = useLoad(() => api.get<{ id: string; label: string; created_at: string }[]>('/tokens'), []);
   const [newToken, setNewToken] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function copy(text: string) {
+    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); }
+  }
+  async function createKey() {
+    const { token } = await api.post<{ token: string }>('/tokens', { label: 'iPhone Shortcut' });
+    setNewToken(token);
+    setCopied(false);
+    tokens.reload();
+    // Safari may refuse to copy after a network wait; the Copy button is there if it does.
+    copy(token);
+  }
 
   return (
     <>
@@ -24,24 +40,38 @@ export default function Settings() {
       </div>
 
       <div className="card stack section">
-        <h2>iPhone share sheet</h2>
-        <p className="small">The Scullery Shortcuts let you share a post, link or screenshot from Instagram, TikTok, YouTube or Safari straight into Scullery. They need a key so they can save recipes as you.</p>
-        <ol className="small" style={{ paddingLeft: 20 }}>
-          <li>Tap <strong>Create a key</strong> below and copy it.</li>
-          <li>Build the two Shortcuts (Save to Scullery and Screenshot to Scullery) following the steps you were sent, and paste in the key.</li>
-          <li>In any app, tap Share, then <strong>Save to Scullery</strong>.</li>
-        </ol>
-        <button className="primary" onClick={async () => { const { token } = await api.post<{ token: string }>('/tokens', { label: 'iPhone Shortcut' }); setNewToken(token); tokens.reload(); }}>Create a key</button>
-        {newToken && (
-          <div className="card" style={{ background: 'var(--paper)' }}>
-            <p className="small"><strong>Copy this now.</strong> It won't be shown again.</p>
-            <code style={{ wordBreak: 'break-all' }}>{newToken}</code>
-            <div className="row" style={{ marginTop: 8 }}>
-              <button className="small" onClick={() => navigator.clipboard.writeText(newToken)}>Copy</button>
-            </div>
-            <p className="hint">Server address for the Shortcut: <code>{location.origin}</code></p>
-          </div>
-        )}
+        <h2>iPhone sharing</h2>
+        <p className="small">Share a post or link from Instagram, TikTok, YouTube or Safari straight into Scullery. Set it up once on each iPhone:</p>
+        <div className="steps">
+          <ol>
+            <li>
+              <p>Create your key. It's copied for you.</p>
+              <button className="primary" onClick={createKey}>Create key</button>
+              {newToken && (
+                <div className="card stack" style={{ background: 'var(--paper)', marginTop: 10 }}>
+                  <code style={{ wordBreak: 'break-all' }}>{newToken}</code>
+                  <div className="row">
+                    <button className="small" onClick={() => copy(newToken)}>{copied ? 'Copied' : 'Copy'}</button>
+                    <span className="hint">You won't see this key again.</span>
+                  </div>
+                </div>
+              )}
+            </li>
+            <li>
+              <p>Add the Save to Scullery Shortcut.</p>
+              {SHORTCUT_URL
+                ? <a className="btn btn-hot" href={SHORTCUT_URL} target="_blank" rel="noreferrer">Add to iPhone</a>
+                : <p className="hint">The Shortcut link isn't ready yet.</p>}
+            </li>
+            <li>
+              <p>When it asks for <strong>your Scullery key</strong>, paste it and tap <strong>Done</strong>.</p>
+            </li>
+          </ol>
+        </div>
+        <p className="hint">
+          <strong>To use it:</strong> tap Share (in Instagram, the paper plane, then <strong>Share to…</strong>), then <strong>Save to Scullery</strong>.
+          To move it to the top of that list, scroll to the bottom, tap <strong>Edit Actions…</strong>, tap the green + next to Save to Scullery and drag it to the top.
+        </p>
         {!!tokens.data?.length && (
           <div>
             <label>Active keys</label>

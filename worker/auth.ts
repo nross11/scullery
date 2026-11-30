@@ -124,10 +124,11 @@ authRoutes.post('/logout', async (c) => {
   return c.json({ ok: true });
 });
 
-/** Accepts the session cookie, or `Authorization: Bearer <token>` for the iOS Shortcut. */
+/** Accepts the session cookie, or `Authorization: [Bearer ]<token>` for the iOS Shortcut. */
 export const requireUser: MiddlewareHandler<AppEnv> = async (c, next) => {
   let user: User | null = null;
-  const bearer = c.req.header('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
+  // The Shortcut may send "Bearer <key>" or just the key; ignore stray spaces either way.
+  const bearer = c.req.header('authorization')?.trim().replace(/^Bearer\s+/i, '').trim() || undefined;
   if (bearer) {
     user = await c.env.DB.prepare(
       'SELECT u.id, u.household_id, u.email, u.name, u.avatar_url FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.id = ?',
