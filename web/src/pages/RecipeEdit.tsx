@@ -40,7 +40,6 @@ export default function RecipeEdit() {
       ingredients: ingredientsToText(b.ingredients),
       steps: stepsToText(b.steps),
       notes: b.notes ?? '',
-      rawText: b.rawText ?? '',
       tags: r.tags.join(', '),
       imageUrl: r.imageUrl ?? '',
       sourceUrl: r.sourceUrl ?? '',
@@ -64,7 +63,8 @@ export default function RecipeEdit() {
       ingredients: textToIngredients(f.ingredients),
       steps: textToSteps(f.steps),
       notes: f.notes.trim() || null,
-      rawText: f.rawText.trim() || null,
+      // Captions are no longer kept: saving drops any left from older imports.
+      rawText: null,
     };
     await api.put(`/recipes/${r.id}`, {
       title: f.title,
@@ -127,14 +127,6 @@ export default function RecipeEdit() {
         </div>
       )}
 
-      {!aiDraft && (tidy || f.rawText) && f.rawText && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <strong>Pasted caption</strong>
-          <p className="hint">Copy the bits you need into the fields below. I've had a first go at splitting it.</p>
-          <div className="raw-text" style={{ marginTop: 6 }}>{f.rawText}</div>
-        </div>
-      )}
-
       <div className="field"><label>Name</label><input value={f.title} onChange={set('title')} /></div>
       <div className="field"><label>Description</label><textarea style={{ minHeight: 70 }} value={f.description} onChange={set('description')} /></div>
       <div className="grid2">
@@ -167,7 +159,6 @@ export default function RecipeEdit() {
         </div>
       </div>
       <div className="field"><label>Source link</label><input type="url" value={f.sourceUrl} onChange={set('sourceUrl')} /></div>
-      {f.rawText && <div className="field"><label>Saved caption</label><textarea value={f.rawText} onChange={set('rawText')} /><p className="hint">Clear this once you've tidied it up.</p></div>}
       <button className="primary" disabled={busy} onClick={save}>Save</button>
       <p className="small section"><Link to={`/recipes/${r.id}/history`}>Earlier versions</Link></p>
     </>

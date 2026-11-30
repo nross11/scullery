@@ -26,12 +26,20 @@ export default function AddRecipe() {
       const images = await Promise.all(shots.map(imageForClaude));
       const res = await api.post<ImportResponse>('/recipes/import', { url: url.trim() || null, text: text.trim() || null, images });
       const draft = res.draft;
+      if (res.noRecipe) {
+        // Nothing to save: keep the link and text filled in so they can add screenshots and retry.
+        setError(res.noRecipe);
+        setBusy(false);
+        return;
+      }
       if (res.aiNote) toast(res.aiNote);
       // For captions, make a first rough pass at ingredients/steps so tidying is quicker.
+      // (Only without Claude.) The caption itself is not kept: the source link is enough.
       if (!res.structured && !res.ai && draft.body.rawText) {
         const split = roughSplitText(draft.body.rawText);
         if (split.ingredients.length) draft.body.ingredients = textToIngredients(split.ingredients.join('\n'));
         if (split.steps.length) draft.body.steps = textToSteps(split.steps.join('\n'));
+        draft.body.rawText = null;
       }
       const { id } = await api.post<{ id: string }>('/recipes', draft);
       if (res.ai) {
@@ -65,10 +73,11 @@ export default function AddRecipe() {
           <input id="url" type="url" inputMode="url" placeholder="https://… (recipe site, YouTube, Instagram, TikTok)" value={url} onChange={(e) => setUrl(e.target.value)} autoFocus />
           {kind === 'web' && <p className="hint">I'll pull the recipe straight from the page when it has one.</p>}
           {isSocial && !ai && <p className="hint">Videos don't carry the recipe in a form I can read, so paste the caption or description below and tidy it up afterwards.</p>}
-          {isSocial && ai && <p className="hint">Claude will read what it can from the post. For Instagram and TikTok, paste the caption or add screenshots too, because those sites usually hide it from us.</p>}
+          {isSocial && ai && kind !== 'youtube' && <p className="hint">Scullery reads the post's caption, the text under the video. If the recipe is only spoken or shown in the video, add screenshots.</p>}
+          {isSocial && ai && kind === 'youtube' && <p className="hint">Scullery reads the video's description. If the recipe is only spoken or shown in the video, add screenshots.</p>}
         </div>
         <div className="field">
-          <label htmlFor="text">{isSocial ? 'Caption or description' : 'Or paste recipe text'}</label>
+          <label htmlFor="text">{isSocial && ai ? 'Anything else? (optional)' : isSocial ? 'Caption or description' : 'Or paste recipe text'}</label>
           <textarea id="text" placeholder="Paste ingredients and method here (optional)" value={text} onChange={(e) => setText(e.target.value)} />
         </div>
         {ai && (
