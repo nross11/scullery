@@ -1,5 +1,5 @@
 # Builds the unsigned "Save to Scullery" Shortcut with the key import question.
-# Sign it on a Mac:  shortcuts sign --mode anyone --input unsigned.shortcut --output "web/public/Save to Scullery.shortcut"
+# Sign it on a Mac:  shortcuts sign --mode anyone --input unsigned.shortcut --output unsigned.shortcut, then add it in the Mac Shortcuts app and Copy iCloud Link
 import plistlib, uuid
 U_TEXT, U_URL, U_DICT = (str(uuid.uuid4()).upper() for _ in range(3))
 def tok(att): return {"Value": {"string": "￼", "attachmentsByRange": {"{0, 1}": att}}, "WFSerializationType": "WFTextTokenString"}
