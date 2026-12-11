@@ -86,7 +86,6 @@ export default function RecipeList() {
 function Meta({ r }: { r: RecipeSummary }) {
   const bits: string[] = [];
   if (r.times_cooked) bits.push(`cooked ${r.times_cooked}×`);
-  else if (r.source_kind !== 'web' && r.source_kind !== 'manual') bits.push(`from ${r.source_kind}`);
   return (
     <>
       {r.avg_rating ? <><Stars value={Math.round(r.avg_rating)} />{bits.length ? ' · ' : ''}</> : null}
