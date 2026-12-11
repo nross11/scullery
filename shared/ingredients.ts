@@ -114,12 +114,57 @@ export function parseIngredient(raw: string): Ingredient {
 }
 
 /**
- * Split an imported line like "soy sauce and/or gochugaru flakes (optional)" into one
+ * Split an imported line that holds several ingredients into one line each:
+ * "1 tbsp each soy sauce, hoisin sauce" (see splitEach), and
+ * "soy sauce and/or gochugaru flakes (optional)" into one
  * line per ingredient: "soy sauce (optional)" and "gochugaru flakes (optional)".
  * The amount (if any) and the trailing note go on every line. Only "and/or" outside
  * brackets is split: plain "or" is usually a swap for the same ingredient.
  */
 export function splitAndOr(raw: string): string[] {
+  return splitEach(raw).flatMap(splitAndOrOnly);
+}
+
+/** Split a comma/"and" list at the top level, ignoring commas inside brackets. */
+function topLevelItems(s: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '(') depth++;
+    if (ch === ')') depth = Math.max(0, depth - 1);
+    if (depth === 0 && ch === ',') { out.push(cur); cur = ''; continue; }
+    if (depth === 0 && /^\s+and\s+/i.test(s.slice(i)) && !/^\s+and\s*\//i.test(s.slice(i))) {
+      out.push(cur); cur = '';
+      i += s.slice(i).match(/^\s+and\s+/i)![0].length - 1;
+      continue;
+    }
+    cur += ch;
+  }
+  out.push(cur);
+  return out.map((x) => x.trim()).filter(Boolean);
+}
+
+/**
+ * "1 tbsp each soy sauce, hoisin sauce (or oyster sauce)" -> "1 tbsp soy sauce" and
+ * "1 tbsp hoisin sauce (or oyster sauce)". Each ingredient keeps its own bracket note.
+ */
+function splitEach(raw: string): string[] {
+  const line = raw.replace(/\s+/g, ' ').trim();
+  const bullet = line.match(/^[-•*▢□]\s*/)?.[0] ?? '';
+  const body = line.slice(bullet.length);
+  const { quantity, rest } = readAmount(body);
+  if (quantity === null) return [line];
+  const m = rest.match(/^each\s+(?:of\s+)?/i);
+  if (!m) return [line];
+  const prefix = body.slice(0, body.length - rest.length);
+  const items = topLevelItems(rest.slice(m[0].length));
+  if (items.length < 2) return [line];
+  return items.map((n) => `${bullet}${prefix}${n}`);
+}
+
+function splitAndOrOnly(raw: string): string[] {
   const line = raw.replace(/\s+/g, ' ').trim();
   const bullet = line.match(/^[-•*▢□]\s*/)?.[0] ?? '';
   const body = line.slice(bullet.length);

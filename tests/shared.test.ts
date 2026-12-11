@@ -118,6 +118,12 @@ describe('splitAndOr', () => {
     expect(splitAndOr('1 tsp chili flakes and/or black pepper, to taste')).toEqual(['1 tsp chili flakes, to taste', '1 tsp black pepper, to taste']);
     expect(splitAndOr('salt, pepper and/or paprika')).toEqual(['salt', 'pepper', 'paprika']);
   });
+  it('splits "each" lists, keeping the shared amount and each item\'s own note', () => {
+    expect(splitAndOr('1 tbsp each soy sauce, hoisin sauce (or oyster sauce)')).toEqual(['1 tbsp soy sauce', '1 tbsp hoisin sauce (or oyster sauce)']);
+    expect(splitAndOr('1/2 tsp each salt and pepper')).toEqual(['1/2 tsp salt', '1/2 tsp pepper']);
+    expect(splitAndOr('2 tbsp each of mirin, sake (or dry sherry), and sugar')).toEqual(['2 tbsp mirin', '2 tbsp sake (or dry sherry)', '2 tbsp sugar']);
+    expect(parseIngredient(splitAndOr('1 tbsp each soy sauce, hoisin sauce (or oyster sauce)')[1])).toMatchObject({ quantity: 1, unit: 'tbsp', name: 'hoisin sauce' });
+  });
   it('leaves swaps, prep notes and bracketed and/or alone', () => {
     expect(splitAndOr('200ml lamb or chicken stock')).toEqual(['200ml lamb or chicken stock']);
     expect(splitAndOr('3 garlic cloves, peeled and chopped')).toEqual(['3 garlic cloves, peeled and chopped']);
