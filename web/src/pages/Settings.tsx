@@ -3,8 +3,8 @@ import { api } from '../api';
 import { useMe, TopBar } from '../App';
 import { useLoad } from '../components/ui';
 
-/** The signed "Save to Scullery" Shortcut (web/public). It asks for the key when added, so it holds no key itself. */
-const SHORTCUT_URL = '/Save%20to%20Scullery.shortcut';
+/** iCloud link to the shared "Save to Scullery" Shortcut (built by scripts/make-shortcut.py). It asks for the key when added, so it holds no key itself. */
+const SHORTCUT_URL = 'https://www.icloud.com/shortcuts/76db50bf42884142919576cbc10f8776';
 
 export default function Settings() {
   const me = useMe();

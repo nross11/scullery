@@ -67,7 +67,7 @@ iOS doesn't let web apps appear in the share sheet, so a Shortcut sends links an
 
 On each iPhone, in Scullery go to **Settings → iPhone sharing**: tap **Create key**, tap **Add to iPhone**, and paste the key when the Shortcut asks for it.
 
-The Shortcut is `web/public/Save to Scullery.shortcut`. It's built by `scripts/make-shortcut.py` (which writes the URL, the `Authorization` header and the "Paste your Scullery key" import question) and signed on a Mac with `shortcuts sign --mode anyone`. It holds no key. The server accepts the key with or without `Bearer `.
+The **Add to iPhone** button opens an iCloud Shortcut link (set in `web/src/pages/Settings.tsx`). The Shortcut is built by `scripts/make-shortcut.py` (the URL, the `Authorization` header and the "Paste your Scullery key" import question), signed on a Mac with `shortcuts sign --mode anyone`, added in the Mac Shortcuts app, then shared with **Copy iCloud Link**. It holds no key. The server accepts the key with or without `Bearer `. (A direct `.shortcut` download doesn't work from the installed web app: its in-app browser just shows a blank page.)
 
 ### 4. Claude (optional AI features)
 
