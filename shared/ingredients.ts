@@ -57,10 +57,9 @@ function parseQty(s: string): number | null {
   return parseNumberToken(s.replace(/\s+/g, ''));
 }
 
-/** Parse a free-text ingredient line into structured parts. Best effort. */
-export function parseIngredient(raw: string): Ingredient {
-  const text = raw.replace(/\s+/g, ' ').trim();
-  let rest = text.replace(/^[-•*▢□]\s*/, '');
+/** Read the amount and unit off the front of a line, leaving the rest. */
+function readAmount(line: string): { quantity: number | null; quantityMax: number | null; unit: string | null; rest: string } {
+  let rest = line;
   let quantity: number | null = null;
   let quantityMax: number | null = null;
   let unit: string | null = null;
@@ -88,6 +87,15 @@ export function parseIngredient(raw: string): Ingredient {
     }
     rest = rest.replace(/^of\s+/i, '');
   }
+  return { quantity, quantityMax, unit, rest };
+}
+
+/** Parse a free-text ingredient line into structured parts. Best effort. */
+export function parseIngredient(raw: string): Ingredient {
+  const text = raw.replace(/\s+/g, ' ').trim();
+  const amount = readAmount(text.replace(/^[-•*▢□]\s*/, ''));
+  const { quantity, quantityMax, unit } = amount;
+  let rest = amount.rest;
 
   let note: string | null = null;
   const paren = rest.match(/\(([^)]*)\)/);
@@ -103,6 +111,76 @@ export function parseIngredient(raw: string): Ingredient {
   }
 
   return { text, quantity, quantityMax, unit, name: rest || text, note };
+}
+
+/**
+ * Split an imported line that holds several ingredients into one line each:
+ * "1 tbsp each soy sauce, hoisin sauce" (see splitEach), and
+ * "soy sauce and/or gochugaru flakes (optional)" into one
+ * line per ingredient: "soy sauce (optional)" and "gochugaru flakes (optional)".
+ * The amount (if any) and the trailing note go on every line. Only "and/or" outside
+ * brackets is split: plain "or" is usually a swap for the same ingredient.
+ */
+export function splitAndOr(raw: string): string[] {
+  return splitEach(raw).flatMap(splitAndOrOnly);
+}
+
+/** Split a comma/"and" list at the top level, ignoring commas inside brackets. */
+function topLevelItems(s: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '(') depth++;
+    if (ch === ')') depth = Math.max(0, depth - 1);
+    if (depth === 0 && ch === ',') { out.push(cur); cur = ''; continue; }
+    if (depth === 0 && /^\s+and\s+/i.test(s.slice(i)) && !/^\s+and\s*\//i.test(s.slice(i))) {
+      out.push(cur); cur = '';
+      i += s.slice(i).match(/^\s+and\s+/i)![0].length - 1;
+      continue;
+    }
+    cur += ch;
+  }
+  out.push(cur);
+  return out.map((x) => x.trim()).filter(Boolean);
+}
+
+/**
+ * "1 tbsp each soy sauce, hoisin sauce (or oyster sauce)" -> "1 tbsp soy sauce" and
+ * "1 tbsp hoisin sauce (or oyster sauce)". Each ingredient keeps its own bracket note.
+ */
+function splitEach(raw: string): string[] {
+  const line = raw.replace(/\s+/g, ' ').trim();
+  const bullet = line.match(/^[-•*▢□]\s*/)?.[0] ?? '';
+  const body = line.slice(bullet.length);
+  const { quantity, rest } = readAmount(body);
+  if (quantity === null) return [line];
+  const m = rest.match(/^each\s+(?:of\s+)?/i);
+  if (!m) return [line];
+  const prefix = body.slice(0, body.length - rest.length);
+  const items = topLevelItems(rest.slice(m[0].length));
+  if (items.length < 2) return [line];
+  return items.map((n) => `${bullet}${prefix}${n}`);
+}
+
+function splitAndOrOnly(raw: string): string[] {
+  const line = raw.replace(/\s+/g, ' ').trim();
+  const bullet = line.match(/^[-•*▢□]\s*/)?.[0] ?? '';
+  const body = line.slice(bullet.length);
+  const { rest } = readAmount(body);
+  const prefix = body.slice(0, body.length - rest.length);
+  const m = rest.match(/\s+and\s*\/\s*or\s+/i);
+  if (!m || m.index === undefined) return [line];
+  const before = rest.slice(0, m.index);
+  if ((before.match(/\(/g)?.length ?? 0) > (before.match(/\)/g)?.length ?? 0)) return [line];
+  const after = rest.slice(m.index + m[0].length);
+  const cut = after.search(/[(,;]/);
+  const last = (cut < 0 ? after : after.slice(0, cut)).trim();
+  const suffix = cut < 0 ? '' : after.slice(cut).replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').trim();
+  const names = [...before.split(','), last].map((n) => n.trim()).filter(Boolean);
+  if (names.length < 2) return [line];
+  return names.map((n) => `${bullet}${prefix}${n}${suffix ? (suffix.startsWith('(') ? ' ' : '') + suffix : ''}`.trim());
 }
 
 /** Pretty-print a quantity using common fractions. */
