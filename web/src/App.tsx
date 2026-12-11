@@ -9,7 +9,7 @@ import RecipeView from './pages/RecipeView';
 import RecipeEdit from './pages/RecipeEdit';
 import History from './pages/History';
 import Planner from './pages/Planner';
-import Shopping, { ShoppingListView } from './pages/Shopping';
+import Shopping, { SavedShoppingList } from './pages/Shopping';
 import Settings from './pages/Settings';
 
 const MeContext = createContext<Me | null>(null);
@@ -53,7 +53,7 @@ export default function App() {
           <Route path="/recipes/:id/history" element={<History />} />
           <Route path="/plan" element={<Planner />} />
           <Route path="/shopping" element={<Shopping />} />
-          <Route path="/shopping/:id" element={<ShoppingListView />} />
+          <Route path="/shopping/:id" element={<SavedShoppingList />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

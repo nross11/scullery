@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { api, type PlanEntry, type RecipeSummary } from '../api';
 import { Ico, Sheet, Spinner, isoDate, toast, useLoad } from '../components/ui';
 import { TopBar } from '../App';
@@ -14,25 +14,15 @@ function startOfToday(): Date {
 const MEAL_ORDER = ['breakfast', 'lunch', 'dinner', 'other'];
 
 export default function Planner() {
-  const nav = useNavigate();
   const [week, setWeek] = useState(startOfToday);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => { const d = new Date(week); d.setDate(d.getDate() + i); return d; }), [week]);
   const from = isoDate(days[0]);
   const to = isoDate(days[6]);
   const { data, reload } = useLoad(() => api.get<PlanEntry[]>(`/plan?from=${from}&to=${to}`), [from]);
   const [adding, setAdding] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const today = isoDate(new Date());
 
   const shift = (n: number) => { const d = new Date(week); d.setDate(d.getDate() + n * 7); setWeek(d); };
-
-  async function makeList() {
-    setBusy(true);
-    const { id } = await api.post<{ id: string }>('/shopping/generate', {
-      from, to, name: `${days[0].toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – ${days[6].toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`,
-    });
-    nav(`/shopping/${id}`);
-  }
 
   return (
     <>
@@ -69,10 +59,10 @@ export default function Planner() {
           </div>
         );
       })}
-      {data && (
-        <button className="primary" style={{ width: '100%', marginTop: 8 }} disabled={busy || !data.some((p) => p.recipe_id)} onClick={makeList}>
-          Make shopping list for these 7 days
-        </button>
+      {data && from === today && (
+        <Link to="/shopping" className="btn btn-primary" style={{ width: '100%', marginTop: 8 }}>
+          Open shopping list
+        </Link>
       )}
       {adding && <PickRecipeSheet date={adding} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); reload(); }} />}
     </>

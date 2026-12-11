@@ -1,45 +1,62 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
-import { Ico, Spinner, Tick, useLoad } from '../components/ui';
+import { Ico, Spinner, Tick, isoDate, useLoad } from '../components/ui';
 import { TopBar } from '../App';
 import { formatQuantity } from '../../../shared/ingredients';
 
 interface ListRow { id: string; name: string; created_at: string; total: number; done: number }
 interface Item { id: string; name: string; quantity: number | null; unit: string | null; aisle: string; checked: number; sources: string[] }
 
+/** Today and the 6 days after, in local dates (same window as the Plan tab). */
+function nextSevenDays(): { from: string; to: string; label: string } {
+  const start = new Date();
+  start.setHours(12, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 6);
+  const fmt = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return { from: isoDate(start), to: isoDate(end), label: `${fmt(start)} – ${fmt(end)}` };
+}
+
+/** The Shopping tab: the live list for the next 7 days of the meal plan. */
 export default function Shopping() {
-  const nav = useNavigate();
-  const { data } = useLoad(() => api.get<ListRow[]>('/shopping'), []);
+  const win = nextSevenDays();
+  const { data: older } = useLoad(() => api.get<ListRow[]>('/shopping'), []);
   return (
-    <>
-      <TopBar />
-      <h1>Shopping lists</h1>
-      <p className="muted small">Make a list from the week's meal plan on the Plan tab, or start an empty one.</p>
-      <div className="row" style={{ marginBottom: 14 }}>
-        <Link to="/plan" className="btn btn-primary">From meal plan</Link>
-        <button onClick={async () => {
-          const today = new Date().toISOString().slice(0, 10);
-          const { id } = await api.post<{ id: string }>('/shopping', { name: `List ${today}` });
-          nav(`/shopping/${id}`);
-        }}>Empty list</button>
-      </div>
-      {!data && <Spinner />}
-      {data && !data.length && <p className="empty">No lists yet.</p>}
-      {data?.map((l) => (
-        <Link key={l.id} to={`/shopping/${l.id}`} className="plan-item" style={{ textDecoration: 'none', color: 'inherit' }}>
-          <div className="grow"><strong>{l.name}</strong><div className="small muted">{l.done}/{l.total} ticked</div></div>
-          <span className="chev"><Ico name="right" /></span>
-        </Link>
-      ))}
-    </>
+    <ShoppingListView
+      live
+      load={() => api.get<ListData>(`/shopping/live?from=${win.from}&to=${win.to}`)}
+      deps={[win.from]}
+      subtitle={`${win.label} · from your plan`}
+      footer={older && older.length > 0 && (
+        <div className="section">
+          <h3>Older lists</h3>
+          {older.map((l) => (
+            <Link key={l.id} to={`/shopping/${l.id}`} className="plan-item" style={{ textDecoration: 'none', color: 'inherit' }}>
+              <div className="grow"><strong>{l.name}</strong><div className="small muted">{l.done}/{l.total} ticked</div></div>
+              <span className="chev"><Ico name="right" /></span>
+            </Link>
+          ))}
+        </div>
+      )}
+    />
   );
 }
 
-export function ShoppingListView() {
+/** An older, saved list (made before the list followed the plan). */
+export function SavedShoppingList() {
   const { id } = useParams();
+  return <ShoppingListView load={() => api.get<ListData>(`/shopping/${id}`)} deps={[id]} />;
+}
+
+interface ListData { id: string; name: string; items: Item[]; aisles: string[] }
+
+function ShoppingListView({ live, load, deps, subtitle, footer }: {
+  live?: boolean; load: () => Promise<ListData>; deps: unknown[]; subtitle?: string; footer?: ReactNode;
+}) {
   const nav = useNavigate();
-  const { data, reload } = useLoad(() => api.get<{ id: string; name: string; items: Item[]; aisles: string[] }>(`/shopping/${id}`), [id]);
+  const { data, reload } = useLoad(load, deps);
+  const id = data?.id;
   const [items, setItems] = useState<Item[] | null>(null);
   const [newItem, setNewItem] = useState('');
   const [hideDone, setHideDone] = useState(false);
@@ -61,17 +78,28 @@ export function ShoppingListView() {
     reload();
   }
 
+  const hideBtn = <button className="ghost small" style={{ whiteSpace: "nowrap" }} onClick={() => setHideDone(!hideDone)}>{hideDone ? 'Show ticked' : 'Hide ticked'}</button>;
+
   const byAisle = data.aisles
     .map((a) => ({ aisle: a, items: list.filter((i) => i.aisle === a && (!hideDone || !i.checked)) }))
     .filter((g) => g.items.length);
 
   return (
     <>
-      <div className="spread" style={{ marginBottom: 8 }}>
-        <Link to="/shopping" className="btn ghost small"><Ico name="left" />Lists</Link>
-        <button className="ghost small" onClick={() => setHideDone(!hideDone)}>{hideDone ? 'Show ticked' : 'Hide ticked'}</button>
-      </div>
+      {live && <TopBar />}
+      {!live && (
+        <div className="spread" style={{ marginBottom: 8 }}>
+          <Link to="/shopping" className="btn ghost small"><Ico name="left" />Shopping</Link>
+          {hideBtn}
+        </div>
+      )}
       <h1>{data.name}</h1>
+      {live && (
+        <div className="spread" style={{ marginTop: -8, marginBottom: 8 }}>
+          <span className="muted small">{subtitle}</span>
+          {hideBtn}
+        </div>
+      )}
       <div className="row" style={{ flexWrap: 'nowrap', marginBottom: 8 }}>
         <input placeholder="Add an item" value={newItem} onChange={(e) => setNewItem(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
         <button onClick={add}>Add</button>
@@ -92,10 +120,13 @@ export function ShoppingListView() {
           ))}
         </div>
       ))}
-      {!list.length && <p className="empty">Nothing on this list yet.</p>}
-      <div className="section">
-        <button className="danger small" onClick={async () => { if (confirm('Delete this list?')) { await api.del(`/shopping/${id}`); nav('/shopping'); } }}>Delete list</button>
-      </div>
+      {!list.length && <p className="empty">{live ? 'Nothing planned for these 7 days yet. Add recipes on the Plan tab and they show up here.' : 'Nothing on this list yet.'}</p>}
+      {!live && (
+        <div className="section">
+          <button className="danger small" onClick={async () => { if (confirm('Delete this list?')) { await api.del(`/shopping/${id}`); nav('/shopping'); } }}>Delete list</button>
+        </div>
+      )}
+      {footer}
     </>
   );
 }
