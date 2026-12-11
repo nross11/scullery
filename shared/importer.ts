@@ -1,7 +1,7 @@
 // Turn a web page's schema.org Recipe data into a RecipeDraft.
 // Pure functions: the Worker fetches the HTML and passes it in.
 
-import { parseIngredient } from './ingredients';
+import { parseIngredient, splitAndOr } from './ingredients';
 import { emptyBody, flatSteps, sourceKindOf, type RecipeDraft, type StepGroup } from './recipe';
 
 type Json = any; // schema.org data is loosely shaped
@@ -175,7 +175,7 @@ export function draftFromSchema(r: Json, url: string): RecipeDraft {
   body.cookMinutes = parseDuration(r.cookTime);
   body.totalMinutes = parseDuration(r.totalTime);
   body.author = pickAuthor(r.author);
-  const ings: string[] = [].concat(r.recipeIngredient ?? r.ingredients ?? []).map(cleanText).filter(Boolean);
+  const ings: string[] = [].concat(r.recipeIngredient ?? r.ingredients ?? []).map(cleanText).filter(Boolean).flatMap(splitAndOr);
   body.ingredients = [{ title: null, items: ings.map(parseIngredient) }];
   const steps = parseInstructions(r.recipeInstructions);
   if (steps.length) body.steps = flatSteps(steps);

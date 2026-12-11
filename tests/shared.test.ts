@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseIngredient, scaleIngredient, formatQuantity } from '../shared/ingredients';
+import { parseIngredient, scaleIngredient, formatQuantity, splitAndOr } from '../shared/ingredients';
 import { importFromHtml, parseDuration, roughSplitText } from '../shared/importer';
 import { buildShoppingList, guessAisle } from '../shared/shopping';
 import { ingredientsToText, stepsToText, textToIngredients, textToSteps } from '../shared/editorText';
@@ -109,5 +109,24 @@ describe('flat recipe lists', () => {
     expect(g[0].items.map((i) => i.text)).toEqual(['3 large leeks', '2 onions', 'Olive oil']);
     expect(textToSteps('# Sauce\n1. Fry.\n\nStep 2: Serve.')).toEqual([{ title: null, steps: ['Fry.', 'Serve.'] }]);
     expect(stepsToText([{ title: 'A', steps: ['One'] }, { title: 'B', steps: ['Two'] }])).toBe('One\nTwo');
+  });
+});
+
+describe('splitAndOr', () => {
+  it('splits "and/or" into one line per ingredient, keeping the note', () => {
+    expect(splitAndOr('soy sauce and/or gochugaru flakes (optional )')).toEqual(['soy sauce (optional)', 'gochugaru flakes (optional)']);
+    expect(splitAndOr('1 tsp chili flakes and/or black pepper, to taste')).toEqual(['1 tsp chili flakes, to taste', '1 tsp black pepper, to taste']);
+    expect(splitAndOr('salt, pepper and/or paprika')).toEqual(['salt', 'pepper', 'paprika']);
+  });
+  it('leaves swaps, prep notes and bracketed and/or alone', () => {
+    expect(splitAndOr('200ml lamb or chicken stock')).toEqual(['200ml lamb or chicken stock']);
+    expect(splitAndOr('3 garlic cloves, peeled and chopped')).toEqual(['3 garlic cloves, peeled and chopped']);
+    expect(splitAndOr('2 cups stock (chicken and/or veg)')).toEqual(['2 cups stock (chicken and/or veg)']);
+  });
+  it('is applied to schema.org imports', () => {
+    const html = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Recipe', name: 'Banchan', recipeIngredient: ['1 lb broccoli', 'soy sauce and/or gochugaru flakes (optional )'] })}</script>`;
+    const items = importFromHtml(html, 'https://example.com/r').draft.body.ingredients[0].items;
+    expect(items.map((i) => i.text)).toEqual(['1 lb broccoli', 'soy sauce (optional)', 'gochugaru flakes (optional)']);
+    expect(items[1]).toMatchObject({ name: 'soy sauce', note: 'optional' });
   });
 });
