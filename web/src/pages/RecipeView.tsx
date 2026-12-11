@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, type CookLog, type Recipe } from '../api';
 import { Ico, Sheet, Spinner, Tick, StarInput, Stars, isoDate, minutes, prettyDate, toast, useLoad } from '../components/ui';
 import { scaleIngredient } from '../../../shared/ingredients';
-import { flatIngredients, flatSteps } from '../../../shared/recipe';
+import { flatIngredients, flatSteps, sourceKindOf } from '../../../shared/recipe';
 import CookMode from './CookMode';
 import { ApplyChangeSheet, ChatSheet, HealthierSheet } from './RecipeAi';
 import { useMe } from '../App';
@@ -76,13 +76,7 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
         <div className="hero"><img src={r.imageUrl} alt="" referrerPolicy="no-referrer" onError={(e) => ((e.target as HTMLElement).parentElement!.style.display = 'none')} /></div>
       )}
       <h1 className={`recipe-title${r.title.length > 32 ? ' long' : ''}`}>{r.title}</h1>
-      {(totalTime || r.cookLogs.length > 0) && (
-        <p className="meta-line">
-          {totalTime ? <span><strong>{minutes(totalTime)}</strong></span> : null}
-          {totalTime && r.cookLogs.length ? <span aria-hidden="true">·</span> : null}
-          {r.cookLogs.length ? <span>Cooked {r.cookLogs.length}×</span> : null}
-        </p>
-      )}
+      <RecipeFacts body={b} totalTime={totalTime} cooked={r.cookLogs.length} />
       {b.description && <p className="muted">{b.description}</p>}
       {!!r.tags.length && (
         <div className="chips" style={{ marginBottom: 6 }}>
@@ -132,6 +126,8 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
         </section>
       )}
 
+      {r.sourceUrl && <SourceLine url={r.sourceUrl} author={b.author ?? null} />}
+
       <section className="section">
         <div className="spread">
           <h2 style={{ margin: 0 }}>Cook log</h2>
@@ -159,7 +155,8 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
         </div>
       </section>
 
-      <div className="section row">
+      <div className="section row page-foot">
+        <Link to={`/recipes/${r.id}/history`} className="btn ghost small"><Ico name="clock" />Earlier versions</Link>
         <button className="danger small" onClick={async () => {
           if (!confirm(`Remove "${r.title}" from your recipes?`)) return;
           await api.del(`/recipes/${r.id}`);
@@ -257,5 +254,36 @@ function AddToPlanSheet({ recipe, servings, onClose }: { recipe: Recipe; serving
         onClose();
       }}>Add</button>
     </Sheet>
+  );
+}
+
+const SOURCE_NAMES: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' };
+
+/** Prep, cook and total time plus times cooked, as one row of small labelled facts. */
+function RecipeFacts({ body: b, totalTime, cooked }: { body: Recipe['body']; totalTime: number | null; cooked: number }) {
+  const facts: [string, string][] = [];
+  if (b.prepMinutes) facts.push(['Prep', minutes(b.prepMinutes)!]);
+  if (b.cookMinutes) facts.push(['Cook', minutes(b.cookMinutes)!]);
+  if (totalTime && (facts.length !== 1 || totalTime !== (b.prepMinutes || b.cookMinutes))) facts.push(['Total', minutes(totalTime)!]);
+  if (cooked) facts.push(['Cooked', `${cooked}×`]);
+  if (!facts.length) return null;
+  return (
+    <dl className="facts-line">
+      {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+    </dl>
+  );
+}
+
+/** "From cookwithfew on Instagram ↗" — links to the original post or page. */
+function SourceLine({ url, author }: { url: string; author: string | null }) {
+  let host = url;
+  try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { /* keep the raw text */ }
+  const kind = sourceKindOf(url);
+  const where = SOURCE_NAMES[kind] ?? host;
+  return (
+    <p className="source-line section">
+      <span className="muted">Source:</span>{' '}
+      <a href={url} target="_blank" rel="noreferrer">{author ? <><strong>{author}</strong> <span className="muted">on</span> {where}</> : where}<Ico name="external" /></a>
+    </p>
   );
 }

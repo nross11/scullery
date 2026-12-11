@@ -259,3 +259,15 @@ input[type='date']::-webkit-calendar-picker-indicator { filter: invert(1) bright
 /* Small info line under the recipe title */
 .meta-line { color: var(--muted); font-size: 0.95rem; margin: 6px 0 14px; display: flex; gap: 8px; flex-wrap: wrap; }
 .meta-line strong { color: var(--ink); font-weight: 700; }
+/* Recipe page: prep / cook / total / cooked as small labelled facts under the title (no box). */
+.facts-line { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 8px 0 10px; }
+.facts-line div { display: flex; flex-direction: column; }
+.facts-line dt { font-family: var(--serif); font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.facts-line dd { margin: 0; font-family: var(--serif); font-weight: 800; font-size: 1.05rem; color: var(--ink); }
+/* "From cookwithfew on Instagram ↗" */
+.source-line { margin-bottom: 0; font-size: 0.95rem; }
+.source-line a { text-decoration: none; color: var(--green); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+.source-line a strong { color: var(--green); font-weight: 800; }
+.source-line a .muted { font-weight: 500; }
+.source-line .ic { width: 14px; height: 14px; }
+.page-foot { justify-content: space-between; }
