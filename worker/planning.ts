@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { AppEnv } from './types';
 import { id, now } from './util';
-import { buildShoppingList, guessAisle, AISLE_ORDER, type PlannedIngredient } from '../shared/shopping';
+import { buildShoppingList, guessAisle, lineKey, AISLE_ORDER, type PlannedIngredient } from '../shared/shopping';
 import type { RecipeBody } from '../shared/recipe';
 
 // ---------- Cook log ----------
@@ -136,7 +136,7 @@ shoppingRoutes.get('/', async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT l.*, (SELECT count(*) FROM shopping_items WHERE list_id = l.id) AS total,
        (SELECT count(*) FROM shopping_items WHERE list_id = l.id AND checked = 1) AS done
-     FROM shopping_lists l WHERE l.household_id = ? ORDER BY l.created_at DESC LIMIT 50`,
+     FROM shopping_lists l WHERE l.household_id = ? AND l.id NOT LIKE 'live-%' ORDER BY l.created_at DESC LIMIT 50`,
   ).bind(c.get('user').household_id).all();
   return c.json(results);
 });
@@ -149,32 +149,64 @@ shoppingRoutes.post('/', async (c) => {
   return c.json({ id: lid });
 });
 
-/** Generate a list from planned meals between two dates. */
-shoppingRoutes.post('/generate', async (c) => {
+const liveId = (householdId: string) => `live-${householdId}`;
+const isGenerated = (row: { sources: string | null }) => !!row.sources && row.sources !== '[]';
+
+/**
+ * The live list: always the meal plan for the given dates. Each open re-syncs it.
+ * Lines from the plan are added, updated or dropped to match the plan; ticks are
+ * kept unless a line now needs more than when it was ticked. Hand-added items stay.
+ * A plan line the user removed is kept hidden (checked = -1) while it's still planned.
+ */
+shoppingRoutes.get('/live', async (c) => {
   const user = c.get('user');
-  const { from, to, name } = await c.req.json<{ from: string; to: string; name?: string }>();
-  const { results } = await c.env.DB.prepare(
+  const from = c.req.query('from') ?? '';
+  const to = c.req.query('to') ?? '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return c.json({ error: 'bad dates' }, 400);
+  const lid = liveId(user.household_id);
+  const db = c.env.DB;
+  await db.prepare('INSERT OR IGNORE INTO shopping_lists (id, household_id, name) VALUES (?, ?, ?)').bind(lid, user.household_id, 'Shopping').run();
+
+  const { results: planRows } = await db.prepare(
     `SELECT p.servings, v.title, v.body FROM meal_plan p JOIN recipes r ON r.id = p.recipe_id
      JOIN recipe_versions v ON v.id = r.current_version_id
-     WHERE p.household_id = ? AND p.plan_date BETWEEN ? AND ?`,
+     WHERE p.household_id = ? AND p.plan_date BETWEEN ? AND ? ORDER BY p.plan_date, p.sort`,
   ).bind(user.household_id, from, to).all<{ servings: number | null; title: string; body: string }>();
   const planned: PlannedIngredient[] = [];
-  for (const row of results) {
+  for (const row of planRows) {
     const body = JSON.parse(row.body) as RecipeBody;
     const factor = row.servings && body.servings ? row.servings / body.servings : 1;
     for (const g of body.ingredients) for (const ing of g.items) planned.push({ ingredient: ing, factor, recipeTitle: row.title });
   }
   const lines = buildShoppingList(planned);
-  const lid = id();
-  const stmts = [
-    c.env.DB.prepare('INSERT INTO shopping_lists (id, household_id, name, from_date, to_date) VALUES (?, ?, ?, ?, ?)')
-      .bind(lid, user.household_id, name || `Shopping ${from} to ${to}`, from, to),
-    ...lines.map((l, i) =>
-      c.env.DB.prepare('INSERT INTO shopping_items (id, list_id, name, quantity, unit, aisle, sources, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(id(), lid, l.name, l.quantity, l.unit, l.aisle, JSON.stringify(l.sources), i)),
+
+  const { results: existing } = await db.prepare('SELECT * FROM shopping_items WHERE list_id = ?').bind(lid).all<any>();
+  const byKey = new Map<string, any>();
+  for (const row of existing) if (isGenerated(row)) byKey.set(lineKey(row.name, row.unit, row.quantity !== null), row);
+
+  const stmts: D1PreparedStatement[] = [
+    db.prepare('UPDATE shopping_lists SET from_date = ?, to_date = ? WHERE id = ?').bind(from, to, lid),
   ];
-  await c.env.DB.batch(stmts);
-  return c.json({ id: lid });
+  const kept = new Set<string>();
+  lines.forEach((l, i) => {
+    const cur = byKey.get(lineKey(l.name, l.unit, l.quantity !== null));
+    if (cur) {
+      kept.add(cur.id);
+      const grew = l.quantity !== null && cur.quantity !== null && l.quantity > cur.quantity + 1e-9;
+      stmts.push(db.prepare('UPDATE shopping_items SET name = ?, quantity = ?, unit = ?, aisle = ?, sources = ?, sort = ?, checked = ? WHERE id = ?')
+        .bind(l.name, l.quantity, l.unit, l.aisle, JSON.stringify(l.sources), i, grew ? 0 : cur.checked, cur.id));
+    } else {
+      stmts.push(db.prepare('INSERT INTO shopping_items (id, list_id, name, quantity, unit, aisle, sources, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id(), lid, l.name, l.quantity, l.unit, l.aisle, JSON.stringify(l.sources), i));
+    }
+  });
+  for (const row of existing) if (isGenerated(row) && !kept.has(row.id)) stmts.push(db.prepare('DELETE FROM shopping_items WHERE id = ?').bind(row.id));
+  await db.batch(stmts);
+
+  const { results } = await db.prepare('SELECT * FROM shopping_items WHERE list_id = ? AND checked >= 0 ORDER BY sort').bind(lid).all<any>();
+  const items = results.map((r) => ({ ...r, sources: r.sources ? JSON.parse(r.sources) : [] }));
+  items.sort((a, b) => AISLE_ORDER.indexOf(a.aisle) - AISLE_ORDER.indexOf(b.aisle) || a.sort - b.sort);
+  return c.json({ id: lid, name: 'Shopping', from_date: from, to_date: to, items, aisles: AISLE_ORDER });
 });
 
 async function ownList(c: any, listId: string) {
@@ -184,7 +216,7 @@ async function ownList(c: any, listId: string) {
 shoppingRoutes.get('/:id', async (c) => {
   const list = await ownList(c, c.req.param('id'));
   if (!list) return c.json({ error: 'not found' }, 404);
-  const { results } = await c.env.DB.prepare('SELECT * FROM shopping_items WHERE list_id = ? ORDER BY sort').bind(list.id).all<any>();
+  const { results } = await c.env.DB.prepare('SELECT * FROM shopping_items WHERE list_id = ? AND checked >= 0 ORDER BY sort').bind(list.id).all<any>();
   const items = results.map((r) => ({ ...r, sources: r.sources ? JSON.parse(r.sources) : [] }));
   items.sort((a, b) => AISLE_ORDER.indexOf(a.aisle) - AISLE_ORDER.indexOf(b.aisle) || a.sort - b.sort);
   return c.json({ ...list, items, aisles: AISLE_ORDER });
@@ -216,13 +248,21 @@ shoppingRoutes.put('/:id/items/:itemId', async (c) => {
 shoppingRoutes.delete('/:id/items/:itemId', async (c) => {
   const list = await ownList(c, c.req.param('id'));
   if (!list) return c.json({ error: 'not found' }, 404);
-  await c.env.DB.prepare('DELETE FROM shopping_items WHERE id = ? AND list_id = ?').bind(c.req.param('itemId'), list.id).run();
+  const cur = await c.env.DB.prepare('SELECT * FROM shopping_items WHERE id = ? AND list_id = ?').bind(c.req.param('itemId'), list.id).first<any>();
+  if (!cur) return c.json({ ok: true });
+  // On the live list, a removed plan line is hidden rather than deleted, so the next sync doesn't bring it back.
+  if (list.id === liveId(c.get('user').household_id) && isGenerated(cur)) {
+    await c.env.DB.prepare('UPDATE shopping_items SET checked = -1 WHERE id = ?').bind(cur.id).run();
+  } else {
+    await c.env.DB.prepare('DELETE FROM shopping_items WHERE id = ?').bind(cur.id).run();
+  }
   return c.json({ ok: true });
 });
 
 shoppingRoutes.delete('/:id', async (c) => {
   const list = await ownList(c, c.req.param('id'));
   if (!list) return c.json({ error: 'not found' }, 404);
+  if (list.id === liveId(c.get('user').household_id)) return c.json({ error: 'The live list can\'t be deleted' }, 400);
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM shopping_items WHERE list_id = ?').bind(list.id),
     c.env.DB.prepare('DELETE FROM shopping_lists WHERE id = ?').bind(list.id),

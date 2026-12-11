@@ -35,18 +35,41 @@ export function guessAisle(name: string): string {
 
 export const AISLE_ORDER = ['Produce', 'Meat & fish', 'Dairy & eggs', 'Bakery', 'Pantry', 'Frozen', 'Drinks', 'Other'];
 
+/** "3 garlic cloves" (no unit) reads the same as "3 cloves garlic". */
+function liftClove(name: string, unit: string | null): { name: string; unit: string | null } {
+  if (unit) return { name, unit };
+  const m = name.match(/^(.*?)\s*\bcloves?\b\s*(?:of\s+)?(.*)$/i);
+  if (!m) return { name, unit };
+  const rest = `${m[1]} ${m[2]}`.trim();
+  return rest ? { name: rest, unit: 'cloves' } : { name, unit };
+}
+
+function unitKey(unit: string | null): string {
+  if (!unit) return '';
+  const u = unit.toLowerCase();
+  return u.endsWith('s') && u.length > 3 ? u.slice(0, -1) : u;
+}
+
+/** Key that identifies one shopping line: same name and compatible unit. */
+export function lineKey(name: string, unit: string | null, hasQuantity: boolean): string {
+  const lifted = liftClove(name, unit);
+  const n = normalizeName(lifted.name);
+  if (!hasQuantity) return `${n}|none`;
+  return `${n}|${unitKey(toBase(1, lifted.unit).unit)}`;
+}
+
 /**
  * Combine ingredients across planned recipes. Same normalized name and compatible
  * unit family -> one line. Different/unknown units stay separate lines.
  */
 export function buildShoppingList(items: PlannedIngredient[]): ShoppingLine[] {
   const map = new Map<string, ShoppingLine & { preferred: string | null; base: number | null }>();
-  for (const { ingredient: ing, factor, recipeTitle } of items) {
-    const key0 = normalizeName(ing.name);
-    if (!key0) continue;
+  for (const { ingredient: raw, factor, recipeTitle } of items) {
+    const ing = raw.quantity !== null ? { ...raw, ...liftClove(raw.name, raw.unit) } : raw;
+    if (!normalizeName(ing.name)) continue;
     const scaled = ing.quantity !== null ? ing.quantity * factor : null;
     const base = scaled !== null ? toBase(scaled, ing.unit) : null;
-    const key = `${key0}|${base ? base.unit ?? '' : 'none'}`;
+    const key = lineKey(ing.name, ing.unit, !!base);
     const existing = map.get(key);
     if (existing) {
       if (base && existing.base !== null) existing.base += base.q;
@@ -72,6 +95,7 @@ export function buildShoppingList(items: PlannedIngredient[]): ShoppingLine[] {
       const disp = tidyAmount(base.q, base.unit);
       quantity = Math.round(disp.q * 100) / 100;
       unit = disp.unit;
+      if (unit && unitKey(unit) === 'clove') unit = quantity === 1 ? 'clove' : 'cloves';
     }
     out.push({ name: line.name, quantity, unit, aisle: line.aisle, sources: line.sources });
   }

@@ -72,6 +72,14 @@ describe('shopping list', () => {
     expect(onion.sources).toEqual(['A', 'B']);
     expect(lines.find((l) => l.name === 'olive oil')).toMatchObject({ quantity: 3, unit: 'tbsp', aisle: 'Pantry' });
   });
+  it('merges "2 cloves garlic" with "3 garlic cloves"', () => {
+    const lines = buildShoppingList([
+      { ingredient: parseIngredient('2 cloves garlic'), factor: 1, recipeTitle: 'A' },
+      { ingredient: parseIngredient('3 garlic cloves, minced'), factor: 1, recipeTitle: 'B' },
+    ]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ name: 'garlic', quantity: 5, unit: 'cloves', sources: ['A', 'B'] });
+  });
   it('knows black pepper is pantry', () => {
     expect(guessAisle('black pepper')).toBe('Pantry');
     expect(guessAisle('red bell pepper')).toBe('Produce');
