@@ -81,7 +81,7 @@ export interface ImageInput {
 const IMPORT_SYSTEM = `You turn messy recipe material into a clean, standard recipe for a home cooking app.
 The material can be a web page's text, a YouTube video description, an Instagram or TikTok caption, pasted notes, or screenshots.
 - Use only what the material says. If quantities, times or servings are not given, leave them null unless a sensible estimate is clearly implied, and list every estimate in "guessed".
-- Ingredients are one flat list with no section headings (fold any "For the sauce" or "From the pantry" parts into the one list, in order). Put each ingredient's amount first, using the amounts and units from the source. If the source gives no amount, write the ingredient as the source does, such as "Olive oil" or "Salt, to taste", and never invent a number for it.
+- Ingredients are one flat list with no section headings (fold any "For the sauce" or "From the pantry" parts into the one list, in order). Put each ingredient's amount first, using the amounts and units from the source. If the source gives no amount, write the ingredient as the source does, such as "Olive oil" or "Salt, to taste", and never invent a number for it. If the source lists two ingredients together with "and/or", such as "soy sauce and/or gochugaru (optional)", give each its own line with the same amount and wording; keep "X or Y" swaps on one line.
 - The method is one flat list of short, clear steps in the order you'd cook them, with no headings or step numbers. Drop chatter, sponsor plugs, hashtags, emoji and "link in bio" text.
 - Keep the creator's own tips in notes.
 - If there is no real recipe in the material (for example only a dish name), set found to false and explain what is missing in "problem".

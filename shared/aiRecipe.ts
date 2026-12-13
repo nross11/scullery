@@ -1,7 +1,7 @@
 // Pure helpers for the Claude features: the JSON shape we ask Claude for, turning
 // pages into plain text for it, and turning its answer back into a RecipeBody.
 
-import { parseIngredient } from './ingredients';
+import { parseIngredient, splitAndOr } from './ingredients';
 import { cleanText } from './importer';
 import { emptyBody, type RecipeBody } from './recipe';
 import { ingredientsToText, stepsToText } from './editorText';
@@ -20,7 +20,7 @@ const recipeProps = {
     type: 'array',
     items: { type: 'string' },
     description:
-      'One flat list, one ingredient per line, no section headings. Start each line with its amount exactly as the source gives it, e.g. "2 tbsp olive oil" or "400 g tin chopped tomatoes". If the source gives no amount, write the ingredient as the source does (e.g. "Olive oil" or "Salt, to taste") and never invent a number.',
+      'One flat list, one ingredient per line, no section headings. Start each line with its amount exactly as the source gives it, e.g. "2 tbsp olive oil" or "400 g tin chopped tomatoes". If the source gives no amount, write the ingredient as the source does (e.g. "Olive oil" or "Salt, to taste") and never invent a number. When the source lists two ingredients together with "and/or" (e.g. "soy sauce and/or gochugaru (optional)"), give each its own line with the same amount and wording ("soy sauce (optional)", "gochugaru (optional)"). Keep "X or Y" swaps on one line.',
   },
   steps: {
     type: 'array',
@@ -127,7 +127,7 @@ export function bodyFromAi(a: AiRecipeFields, base?: RecipeBody): RecipeBody {
   body.prepMinutes = posInt(a.prepMinutes);
   body.cookMinutes = posInt(a.cookMinutes);
   body.totalMinutes = posInt(a.totalMinutes);
-  body.ingredients = [{ title: null, items: (a.ingredients ?? []).map((t) => String(t).trim()).filter(Boolean).map(parseIngredient) }];
+  body.ingredients = [{ title: null, items: (a.ingredients ?? []).map((t) => String(t).trim()).filter(Boolean).flatMap(splitAndOr).map(parseIngredient) }];
   body.steps = [{ title: null, steps: (a.steps ?? []).map((s) => String(s).replace(/^\s*(step\s*)?\d+[.):]\s*/i, '').trim()).filter(Boolean) }];
   body.notes = str(a.notes);
   return body;
