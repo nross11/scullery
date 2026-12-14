@@ -6,6 +6,7 @@ import type { BetaContentBlockParam, BetaMessageParam } from '@anthropic-ai/sdk/
 import type { Env } from './types';
 import { APPLY_SCHEMA, HEALTHIER_SCHEMA, type AiApply, IMPORT_SCHEMA, bodyFromAi, recipeAsText, type AiHealthier, type AiImport } from '../shared/aiRecipe';
 import type { RecipeBody, RecipeDraft } from '../shared/recipe';
+import { toCuisine } from '../shared/cuisines';
 
 // Imports are copy-and-tidy work, so they use Haiku: in a side-by-side test on real imports it was
 // as accurate as Opus at about 1/36th of the cost. Applying cook-log changes also uses Haiku (Nick, 2026-11-29). "Make it healthier" and chat stay on Opus.
@@ -113,7 +114,7 @@ export async function aiImport(
       sourceUrl: input.url,
       sourceKind: input.sourceKind,
       imageUrl: null,
-      tags: (out.tags ?? []).map((t) => t.toLowerCase().trim()).filter(Boolean).slice(0, 5),
+      tags: [toCuisine(out.cuisine)].filter((t): t is string => !!t),
     },
   };
 }
