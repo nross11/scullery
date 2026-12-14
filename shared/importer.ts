@@ -2,6 +2,7 @@
 // Pure functions: the Worker fetches the HTML and passes it in.
 
 import { parseIngredient, splitAndOr } from './ingredients';
+import { toCuisine } from './cuisines';
 import { emptyBody, flatSteps, sourceKindOf, type RecipeDraft, type StepGroup } from './recipe';
 
 type Json = any; // schema.org data is loosely shaped
@@ -151,17 +152,14 @@ function pickAuthor(a: Json): string | null {
   return cleanText(a.name) || null;
 }
 
-function keywordsToTags(r: Json): string[] {
-  const tags = new Set<string>();
-  const add = (v: Json) => {
-    for (const s of (Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : [])) {
-      const t = cleanText(s).toLowerCase();
-      if (t && t.length <= 30) tags.add(t);
-    }
-  };
-  add(r.recipeCategory);
-  add(r.recipeCuisine);
-  return [...tags].slice(0, 8);
+/** One tag: the page's cuisine, if it names one from our list. Categories like "Dinner" are dropped. */
+function cuisineTags(r: Json): string[] {
+  const names = [].concat(r.recipeCuisine ?? []).flatMap((v: Json) => (typeof v === 'string' ? v.split(',') : []));
+  for (const n of names) {
+    const c = toCuisine(cleanText(n));
+    if (c) return [c];
+  }
+  return [];
 }
 
 /** Build a draft from a schema.org Recipe object. */
@@ -185,7 +183,7 @@ export function draftFromSchema(r: Json, url: string): RecipeDraft {
     sourceUrl: url,
     sourceKind: sourceKindOf(url),
     imageUrl: pickImage(r.image),
-    tags: keywordsToTags(r),
+    tags: cuisineTags(r),
   };
 }
 

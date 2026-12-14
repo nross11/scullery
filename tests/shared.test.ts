@@ -30,7 +30,7 @@ describe('scaling', () => {
 });
 
 describe('importer', () => {
-  const html = `<html><head><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage"},{"@type":["Recipe"],"name":"Best Pancakes &amp; Syrup","recipeYield":["4","4 pancakes"],"prepTime":"PT10M","cookTime":"PT1H5M","recipeIngredient":["1 cup flour","2 eggs"],"recipeInstructions":[{"@type":"HowToSection","name":"Batter","itemListElement":[{"@type":"HowToStep","text":"Mix."}]},{"@type":"HowToStep","text":"Fry."}],"image":{"url":"https://x/img.jpg"},"recipeCategory":"Breakfast"}]}</script></head></html>`;
+  const html = `<html><head><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage"},{"@type":["Recipe"],"name":"Best Pancakes &amp; Syrup","recipeYield":["4","4 pancakes"],"prepTime":"PT10M","cookTime":"PT1H5M","recipeIngredient":["1 cup flour","2 eggs"],"recipeInstructions":[{"@type":"HowToSection","name":"Batter","itemListElement":[{"@type":"HowToStep","text":"Mix."}]},{"@type":"HowToStep","text":"Fry."}],"image":{"url":"https://x/img.jpg"},"recipeCategory":"Breakfast","recipeCuisine":["Sichuan Cuisine"]}]}</script></head></html>`;
   it('extracts schema.org recipes from @graph', () => {
     const r = importFromHtml(html, 'https://example.com/pancakes');
     expect(r.structured).toBe(true);
@@ -39,7 +39,7 @@ describe('importer', () => {
     expect(r.draft.body.cookMinutes).toBe(65);
     expect(r.draft.body.steps).toEqual([{ title: null, steps: ['Mix.', 'Fry.'] }]);
     expect(r.draft.imageUrl).toBe('https://x/img.jpg');
-    expect(r.draft.tags).toEqual(['breakfast']);
+    expect(r.draft.tags).toEqual(['chinese']);
   });
   it('falls back to og tags and keeps pasted caption for social', () => {
     const r = importFromHtml('<meta property="og:title" content="Pasta reel"><meta property="og:description" content="caption here">', 'https://www.instagram.com/reel/abc', 'my notes');
@@ -134,5 +134,16 @@ describe('splitAndOr', () => {
     const items = importFromHtml(html, 'https://example.com/r').draft.body.ingredients[0].items;
     expect(items.map((i) => i.text)).toEqual(['1 lb broccoli', 'soy sauce (optional)', 'gochugaru flakes (optional)']);
     expect(items[1]).toMatchObject({ name: 'soy sauce', note: 'optional' });
+  });
+});
+
+describe('cuisines', () => {
+  it('maps names to the cuisine list and drops non-cuisines', async () => {
+    const { toCuisine } = await import('../shared/cuisines');
+    expect(toCuisine('Korean')).toBe('korean');
+    expect(toCuisine('Southern Thai')).toBe('thai');
+    expect(toCuisine('Mexican Cuisine')).toBe('mexican');
+    expect(toCuisine('Dinner')).toBeNull();
+    expect(toCuisine('comfort food')).toBeNull();
   });
 });

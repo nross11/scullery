@@ -4,6 +4,7 @@
 import { parseIngredient, splitAndOr } from './ingredients';
 import { cleanText } from './importer';
 import { emptyBody, type RecipeBody } from './recipe';
+import { CUISINES } from './cuisines';
 import { ingredientsToText, stepsToText } from './editorText';
 
 const nullable = (type: 'string' | 'integer') => ({ anyOf: [{ type }, { type: 'null' }] });
@@ -39,10 +40,10 @@ export const IMPORT_SCHEMA = {
     problem: { ...nullable('string'), description: 'When found is false, a short plain sentence saying what is missing. Otherwise null.' },
     ...recipeProps,
     author: { ...nullable('string'), description: 'Creator or site author if stated, or null.' },
-    tags: { type: 'array', items: { type: 'string' }, description: 'Up to 5 short lowercase tags such as "dinner", "vegetarian", "italian", "quick".' },
+    cuisine: { anyOf: [{ type: 'string', enum: [...CUISINES] }, { type: 'null' }], description: "The dish's cuisine from the list. Regional styles count as their country (Sichuan is chinese). A fusion dish gets the cuisine it leans on most. null if no cuisine is clear." },
     guessed: { type: 'array', items: { type: 'string' }, description: 'Plain-language list of anything you had to estimate (e.g. "Quantities for the sauce were estimated from the video description"). Empty if nothing was guessed.' },
   },
-  required: ['found', 'problem', ...recipeRequired, 'author', 'tags', 'guessed'],
+  required: ['found', 'problem', ...recipeRequired, 'author', 'cuisine', 'guessed'],
   additionalProperties: false,
 } as const;
 
@@ -106,7 +107,7 @@ export interface AiImport extends AiRecipeFields {
   found: boolean;
   problem: string | null;
   author: string | null;
-  tags: string[];
+  cuisine: string | null;
   guessed: string[];
 }
 

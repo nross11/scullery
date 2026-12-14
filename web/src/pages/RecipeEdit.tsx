@@ -147,7 +147,7 @@ export default function RecipeEdit() {
         <ListEditor label="Step" numbered value={f.steps} onChange={(v) => setF({ ...f, steps: v })} placeholder="Preheat the oven to 200°C." />
       </div>
       <div className="field"><label>Notes</label><textarea value={f.notes} onChange={set('notes')} /></div>
-      <div className="field"><label>Tags</label><input value={f.tags} onChange={set('tags')} placeholder="dinner, vegetarian, quick" /><p className="hint">Separate with commas.</p></div>
+      <div className="field"><label>Tags</label><input value={f.tags} onChange={set('tags')} placeholder="thai" /><p className="hint">Separate with commas.</p></div>
       <div className="field">
         <label>Photo</label>
         <div className="row" style={{ flexWrap: 'nowrap' }}>
