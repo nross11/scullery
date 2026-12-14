@@ -20,7 +20,7 @@ const AISLES: [string, RegExp][] = [
   ['Meat & fish', /\b(chicken|beef|pork|lamb|turkey|bacon|sausage|mince|steak|prosciutto|ham|chorizo|fish|salmon|tuna|cod|prawn|shrimp|anchov|crab|mussel|clam|scallop)/],
   ['Dairy & eggs', /\b(milk|butter|cream|cheese|yogurt|yoghurt|egg|parmesan|mozzarella|cheddar|feta|ricotta|creme fraiche|sour cream|ghee)/],
   ['Bakery', /\b(bread|bun|roll|tortilla|pita|naan|baguette|brioche|bagel|wrap)\b/],
-  ['Pantry', /\b(flour|sugar|salt|pepper|oil|vinegar|rice|pasta|noodle|spaghetti|oat|stock|broth|bouillon|honey|syrup|baking|yeast|cocoa|chocolate|vanilla|soy|sauce|paste|mustard|ketchup|mayo|lentil|chickpea|bean|tin|can|nut|almond|peanut|cashew|seed|raisin|coconut|cornstarch|cornflour|breadcrumb|panko|spice|cumin|paprika|cinnamon|nutmeg|turmeric|oregano|chilli flake|curry|stock cube|tahini|miso|sesame)/],
+  ['Pantry', /\b(flour|sugar|salt|pepper|oil|vinegar|rice|pasta|noodle|spaghetti|oat|stock|broth|bouillon|honey|syrup|baking|yeast|cocoa|chocolate|vanilla|soy|sauce|paste|mustard|ketchup|mayo|lentil|chickpea|bean|tin|can|nut|almond|peanut|cashew|seed|raisin|coconut|cornstarch|cornflour|breadcrumb|panko|spice|cumin|paprika|gochugaru|gochujang|doenjang|cinnamon|nutmeg|turmeric|oregano|chilli flake|curry|stock cube|tahini|miso|sesame)/],
   ['Frozen', /\b(frozen|ice cream)/],
   ['Drinks', /\b(wine|beer|juice|soda|coffee|tea)\b/],
 ];
@@ -34,6 +34,29 @@ export function guessAisle(name: string): string {
 }
 
 export const AISLE_ORDER = ['Produce', 'Meat & fish', 'Dairy & eggs', 'Bakery', 'Pantry', 'Frozen', 'Drinks', 'Other'];
+
+/**
+ * Words that don't change what you buy, for one ingredient only. "Flakes" is
+ * redundant for gochugaru (it is flakes) but not in general: chili flakes are not chilies.
+ * Add pairs here as they turn up. Real differences (kosher salt vs salt) stay out.
+ */
+const REDUNDANT: Record<string, string[]> = {
+  gochugaru: ['flakes', 'flake', 'pepper flakes', 'chili flakes', 'chile flakes'],
+};
+
+/**
+ * The name as it should read on a shopping list: no notes in brackets, no stray
+ * leading "each" (from "1 tbsp each soy sauce and ..."), no redundant words.
+ */
+export function shoppingName(name: string): string {
+  let n = name.replace(/\([^)]*\)/g, ' ').replace(/^\s*each\s+/i, '').replace(/\s+/g, ' ').trim();
+  for (const [base, words] of Object.entries(REDUNDANT)) {
+    if (!new RegExp(`\\b${base}\\b`, 'i').test(n)) continue;
+    for (const w of [...words].sort((a, b) => b.length - a.length)) n = n.replace(new RegExp(`\\s*\\b${w}\\b`, 'ig'), '');
+  }
+  n = n.replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim();
+  return n || name.trim();
+}
 
 /** "3 garlic cloves" (no unit) reads the same as "3 cloves garlic". */
 function liftClove(name: string, unit: string | null): { name: string; unit: string | null } {
@@ -52,7 +75,7 @@ function unitKey(unit: string | null): string {
 
 /** Key that identifies one shopping line: same name and compatible unit. */
 export function lineKey(name: string, unit: string | null, hasQuantity: boolean): string {
-  const lifted = liftClove(name, unit);
+  const lifted = liftClove(shoppingName(name), unit);
   const n = normalizeName(lifted.name);
   if (!hasQuantity) return `${n}|none`;
   return `${n}|${unitKey(toBase(1, lifted.unit).unit)}`;
@@ -65,7 +88,8 @@ export function lineKey(name: string, unit: string | null, hasQuantity: boolean)
 export function buildShoppingList(items: PlannedIngredient[]): ShoppingLine[] {
   const map = new Map<string, ShoppingLine & { preferred: string | null; base: number | null }>();
   for (const { ingredient: raw, factor, recipeTitle } of items) {
-    const ing = raw.quantity !== null ? { ...raw, ...liftClove(raw.name, raw.unit) } : raw;
+    const named = { ...raw, name: shoppingName(raw.name) };
+    const ing = named.quantity !== null ? { ...named, ...liftClove(named.name, named.unit) } : named;
     if (!normalizeName(ing.name)) continue;
     const scaled = ing.quantity !== null ? ing.quantity * factor : null;
     const base = scaled !== null ? toBase(scaled, ing.unit) : null;
@@ -85,6 +109,18 @@ export function buildShoppingList(items: PlannedIngredient[]): ShoppingLine[] {
         base: base ? base.q : null,
       });
     }
+  }
+  // A recipe that gives no amount joins a line for the same thing that has one,
+  // labelled so it's clear that recipe's amount isn't counted.
+  for (const [key, line] of map) {
+    if (!key.endsWith('|none')) continue;
+    const name = key.slice(0, -'|none'.length);
+    const target = [...map.entries()].find(([k]) => k !== key && k.slice(0, k.lastIndexOf('|')) === name)?.[1];
+    if (!target) continue;
+    for (const src of line.sources) {
+      if (!target.sources.includes(src)) target.sources.push(`${src} (no amount)`);
+    }
+    map.delete(key);
   }
   const out: ShoppingLine[] = [];
   for (const line of map.values()) {

@@ -80,6 +80,28 @@ describe('shopping list', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ name: 'garlic', quantity: 5, unit: 'cloves', sources: ['A', 'B'] });
   });
+  it('merges near-duplicates only when the extra words are redundant', () => {
+    const lines = buildShoppingList([
+      { ingredient: parseIngredient('2 tbsp Gochugaru'), factor: 2, recipeTitle: 'Soondubu' },
+      { ingredient: parseIngredient('gochugaru flakes'), factor: 1, recipeTitle: 'Banchan' },
+      { ingredient: parseIngredient('1 tbsp each soy sauce'), factor: 1, recipeTitle: 'Soondubu' },
+      { ingredient: parseIngredient('soy sauce'), factor: 1, recipeTitle: 'Banchan' },
+      { ingredient: parseIngredient('1 package soft tofu (or regular soft tofu)'), factor: 1, recipeTitle: 'Soondubu' },
+      { ingredient: parseIngredient('1 tsp kosher salt'), factor: 1, recipeTitle: 'Banchan' },
+      { ingredient: parseIngredient('salt'), factor: 1, recipeTitle: 'Soondubu' },
+      { ingredient: parseIngredient('1 tsp chili flakes'), factor: 1, recipeTitle: 'A' },
+      { ingredient: parseIngredient('2 red chilies'), factor: 1, recipeTitle: 'B' },
+    ]);
+    const g = lines.filter((l) => /gochugaru/i.test(l.name));
+    expect(g).toHaveLength(1);
+    expect(g[0]).toMatchObject({ name: 'Gochugaru', quantity: 4, unit: 'tbsp', aisle: 'Pantry', sources: ['Soondubu', 'Banchan (no amount)'] });
+    const soy = lines.filter((l) => /soy sauce/.test(l.name));
+    expect(soy).toHaveLength(1);
+    expect(soy[0]).toMatchObject({ name: 'soy sauce', quantity: 1, unit: 'tbsp', sources: ['Soondubu', 'Banchan (no amount)'] });
+    expect(lines.find((l) => /tofu/.test(l.name))!.name).toBe('soft tofu');
+    expect(lines.filter((l) => /salt/.test(l.name)).map((l) => l.name).sort()).toEqual(['kosher salt', 'salt']);
+    expect(lines.filter((l) => /chil/.test(l.name))).toHaveLength(2);
+  });
   it('knows black pepper is pantry', () => {
     expect(guessAisle('black pepper')).toBe('Pantry');
     expect(guessAisle('red bell pepper')).toBe('Produce');
