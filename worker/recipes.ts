@@ -5,6 +5,8 @@ import { importFromHtml } from '../shared/importer';
 import { htmlToText, youtubeDescription } from '../shared/aiRecipe';
 import { AiError, aiApplyChange, aiChat, aiEnabled, aiHealthier, aiImport, type ChatTurn, type ImageInput } from './ai';
 import { emptyBody, sourceKindOf, type RecipeBody, type RecipeDraft } from '../shared/recipe';
+import { instagramEmbedImages, photoCandidates } from '../shared/photoCandidates';
+import { choosePhoto, savePhoto } from './photo';
 
 export const recipeRoutes = new Hono<AppEnv>();
 
@@ -88,7 +90,7 @@ function cleanImages(raw: unknown): ImageInput[] {
 
 recipeRoutes.post('/import', async (c) => {
   const { url, text, images } = await c.req.json<{ url?: string; text?: string; images?: unknown }>();
-  return c.json(await importUrl(c.env, url, text, cleanImages(images)));
+  return c.json(await importUrl(c.env, url, text, cleanImages(images), c.get('user').household_id));
 });
 
 export interface ImportOutcome {
@@ -119,7 +121,7 @@ export function noRecipeMessage(kind: RecipeDraft['sourceKind'], via: 'app' | 's
   return `I couldn't find a recipe ${where}. ${fix}`;
 }
 
-export async function importUrl(env: Env, url?: string | null, text?: string | null, images: ImageInput[] = []): Promise<ImportOutcome> {
+export async function importUrl(env: Env, url?: string | null, text?: string | null, images: ImageInput[] = [], householdId?: string): Promise<ImportOutcome> {
   url = url?.trim() || null;
   text = text?.trim() || null;
   if (!url) {
@@ -148,12 +150,21 @@ export async function importUrl(env: Env, url?: string | null, text?: string | n
     /* site unreachable: fall through to a manual draft */
   }
   const result: ImportOutcome = { ...importFromHtml(html, url, text), fetched };
-  // Imports don't keep a photo: video covers were mostly blurry or had a play button on them.
-  // A photo added by hand on the edit screen still shows on the recipe.
-  result.draft.imageUrl = null;
-  // A proper schema.org recipe is free and exact, so only call Claude when there isn't one.
-  if (result.structured) return result;
   const kind = result.draft.sourceKind;
+  // The source's own photo, if Haiku finds one good enough (no play buttons, text banners or blur).
+  const schemaImage = result.draft.imageUrl;
+  result.draft.imageUrl = null;
+  const social = kind === 'instagram' || kind === 'tiktok' ? await socialPost(url, kind) : null;
+  const photo = householdId
+    ? choosePhoto(env, result.draft.title, photoCandidates({ html, url, kind, schemaImage, extra: social?.images }))
+    : Promise.resolve(null);
+  const withPhoto = async (out: ImportOutcome): Promise<ImportOutcome> => {
+    const chosen = await photo;
+    if (out.noRecipe || !householdId) return out;
+    return { ...out, draft: { ...out.draft, imageUrl: await savePhoto(env, householdId, chosen) } };
+  };
+  // A proper schema.org recipe is free and exact, so only call Claude for the recipe when there isn't one.
+  if (result.structured) return withPhoto(result);
   let pageText: string | null = null;
   if (html) {
     if (kind === 'youtube') {
@@ -166,21 +177,19 @@ export async function importUrl(env: Env, url?: string | null, text?: string | n
       pageText = [result.draft.title, result.draft.body.rawText].filter(Boolean).join('\n') || null;
     }
   }
-  if (kind === 'instagram' || kind === 'tiktok') {
-    const extra = await socialCaption(url, kind);
-    if (extra) pageText = [pageText, extra].filter(Boolean).join('\n\n');
-  }
+  if (social?.text) pageText = [pageText, social.text].filter(Boolean).join('\n\n');
   if (!pageText && !text && !images.length) return aiEnabled(env) ? { ...result, noRecipe: noRecipeMessage(kind) } : result;
-  return withAi(env, result, { url, sourceKind: kind, pageText, pastedText: text, images });
+  return withPhoto(await withAi(env, result, { url, sourceKind: kind, pageText, pastedText: text, images }));
 }
 
 const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
 
 /**
  * Instagram and TikTok pages need a login to show the caption, so try the public routes they
- * offer for embedding posts. Best effort: either may stop working or block us.
+ * offer for embedding posts. Gives the caption and the post's cover image links.
+ * Best effort: either may stop working or block us.
  */
-async function socialCaption(url: string, kind: 'instagram' | 'tiktok'): Promise<string | null> {
+async function socialPost(url: string, kind: 'instagram' | 'tiktok'): Promise<{ text: string | null; images: string[] } | null> {
   try {
     if (kind === 'instagram') {
       const code = url.match(/instagram\.com\/(?:[^/]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/)?.[1];
@@ -188,16 +197,20 @@ async function socialCaption(url: string, kind: 'instagram' | 'tiktok'): Promise
       const res = await fetch(`https://www.instagram.com/p/${code}/embed/captioned/`, { headers: { 'user-agent': BROWSER_UA, accept: 'text/html' } });
       console.log('instagram embed', res.status);
       if (!res.ok) return null;
-      const text = htmlToText(await res.text(), 20_000);
-      return text ? `Instagram post (embed view):\n${text}` : null;
+      const html = await res.text();
+      const text = htmlToText(html, 20_000);
+      return { text: text ? `Instagram post (embed view):\n${text}` : null, images: instagramEmbedImages(html) };
     }
     const res = await fetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`, { headers: { 'user-agent': BROWSER_UA } });
     console.log('tiktok oembed', res.status);
     if (!res.ok) return null;
-    const j = await res.json<{ title?: string; author_name?: string }>();
-    return j.title ? `TikTok caption${j.author_name ? ` by ${j.author_name}` : ''}:\n${j.title}` : null;
+    const j = await res.json<{ title?: string; author_name?: string; thumbnail_url?: string }>();
+    return {
+      text: j.title ? `TikTok caption${j.author_name ? ` by ${j.author_name}` : ''}:\n${j.title}` : null,
+      images: j.thumbnail_url ? [j.thumbnail_url] : [],
+    };
   } catch (e) {
-    console.log('social caption failed', String(e));
+    console.log('social post failed', String(e));
     return null;
   }
 }

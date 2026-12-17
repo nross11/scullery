@@ -187,7 +187,7 @@ export function draftFromSchema(r: Json, url: string): RecipeDraft {
   };
 }
 
-function metaContent(html: string, prop: string): string | null {
+export function metaContent(html: string, prop: string): string | null {
   const re = new RegExp(
     `<meta[^>]+(?:property|name)=["']${prop}["'][^>]*content=["']([^"']*)["']|<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${prop}["']`,
     'i',

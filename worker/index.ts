@@ -5,6 +5,7 @@ import { createRecipe, importUrl, noRecipeMessage, recipeRoutes } from './recipe
 import { cookLogRoutes, planRoutes, shoppingRoutes } from './planning';
 import { id } from './util';
 import { aiEnabled, type ImageInput } from './ai';
+import { sniffImage, toBase64 } from './photo';
 
 const app = new Hono<AppEnv>().basePath('/api');
 
@@ -75,7 +76,7 @@ app.post('/share', async (c) => {
     }
   }
   if (!url && !text && !images.length) return c.json({ error: 'nothing shared', message: 'Nothing came through to save.' }, 400);
-  const result = await importUrl(c.env, url, text, images);
+  const result = await importUrl(c.env, url, text, images, c.get('user').household_id);
   if (result.noRecipe) {
     // Nothing is saved. Swap the in-app advice ("paste it in") for advice that works from the share sheet.
     const message = /find a recipe/.test(result.noRecipe) ? noRecipeMessage(result.draft.sourceKind, 'share') : result.noRecipe;
@@ -95,18 +96,9 @@ async function fileToImage(file: File): Promise<ImageInput | { error: string }> 
   if (!type) return { error: "That file isn't a photo I can read. Try a screenshot." };
   // Claude takes images up to 5 MB once base64-encoded.
   if (buf.byteLength > 3_700_000) return { error: 'That image is too large. Try a normal screenshot.' };
-  let bin = '';
-  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-  return { mediaType: type, data: btoa(bin) };
+  return { mediaType: type, data: toBase64(buf) };
 }
 
-function sniffImage(b: Uint8Array): ImageInput['mediaType'] | null {
-  if (b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg';
-  if (b[0] === 0x89 && b[1] === 0x50) return 'image/png';
-  if (b[0] === 0x47 && b[1] === 0x49) return 'image/gif';
-  if (b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'image/webp';
-  return null;
-}
 
 // Photos stored in R2, served back through the Worker.
 app.post('/photos', async (c) => {

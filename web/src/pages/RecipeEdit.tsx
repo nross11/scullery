@@ -156,6 +156,7 @@ export default function RecipeEdit() {
             Upload
             <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
           </label>
+          {f.imageUrl.trim() && <button type="button" className="small danger" style={{ whiteSpace: 'nowrap' }} onClick={() => setF({ ...f, imageUrl: '' })}>Remove photo</button>}
         </div>
       </div>
       <div className="field"><label>Source link</label><input type="url" value={f.sourceUrl} onChange={set('sourceUrl')} /></div>

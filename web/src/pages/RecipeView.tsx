@@ -40,6 +40,22 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
   const [aiSheet, setAiSheet] = useState<'healthier' | 'chat' | null>(null);
   const [applying, setApplying] = useState<{ logId: string; note: string } | null>(null);
   const ai = !!useMe()?.ai;
+  const [replacing, setReplacing] = useState(false);
+
+  async function replacePhoto(file: File) {
+    if (!r) return;
+    setReplacing(true);
+    try {
+      const url = await api.upload(file);
+      await api.put(`/recipes/${r.id}`, { imageUrl: url });
+      reload();
+      toast('Photo replaced');
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setReplacing(false);
+    }
+  }
 
   const totalTime = useMemo(() => {
     if (!r) return null;
@@ -73,7 +89,13 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
         </div>
       </div>
       {r.imageUrl && (
-        <div className="hero"><img src={r.imageUrl} alt="" referrerPolicy="no-referrer" onError={(e) => ((e.target as HTMLElement).parentElement!.style.display = 'none')} /></div>
+        <div className="hero">
+          <img src={r.imageUrl} alt="" referrerPolicy="no-referrer" onError={(e) => ((e.target as HTMLElement).parentElement!.style.display = 'none')} />
+          <label className={`btn photo-replace${replacing ? ' busy' : ''}`}>
+            <Ico name="camera" />{replacing ? 'Saving…' : 'Replace photo'}
+            <input type="file" accept="image/*" hidden disabled={replacing} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void replacePhoto(file); }} />
+          </label>
+        </div>
       )}
       <h1 className={`recipe-title${r.title.length > 32 ? ' long' : ''}`}>{r.title}</h1>
       <RecipeFacts body={b} totalTime={totalTime} cooked={r.cookLogs.length} />
