@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { instagramEmbedImages, photoCandidates, youtubeId } from '../shared/photoCandidates';
+import { imageSize, instagramEmbedImages, photoCandidates, youtubeId } from '../shared/photoCandidates';
 
 describe('photoCandidates', () => {
   it('puts the recipe photo first, then the share images, without duplicates', () => {
@@ -21,5 +21,18 @@ describe('photoCandidates', () => {
   it('reads the cover image from an Instagram embed page', () => {
     const html = `<img class="EmbeddedMediaImage" alt="x" src="https://scontent.cdninstagram.com/v/a.jpg?x=1&amp;y=2">`;
     expect(instagramEmbedImages(html)).toEqual(['https://scontent.cdninstagram.com/v/a.jpg?x=1&y=2']);
+  });
+});
+
+describe('imageSize', () => {
+  it('reads a PNG header', () => {
+    const b = new Uint8Array(32);
+    b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0x04, 0x38, 0, 0, 0x02, 0x80]);
+    expect(imageSize(b)).toEqual({ width: 1080, height: 640 });
+  });
+  it('reads a progressive JPEG frame header after an APP segment', () => {
+    // SOI, APP0 (length 16), SOF2: height 640, width 360 (like an Instagram embed frame)
+    const b = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, ...new Array(14).fill(0), 0xff, 0xc2, 0, 17, 8, 0x02, 0x80, 0x01, 0x68, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(imageSize(b)).toEqual({ width: 360, height: 640 });
   });
 });

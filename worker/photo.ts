@@ -4,12 +4,16 @@
 import type { Env } from './types';
 import { aiEnabled, aiPickPhoto, type ImageInput } from './ai';
 import { id } from './util';
+import { imageSize } from '../shared/photoCandidates';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
 // Claude takes images up to 5 MB once base64-encoded.
 const MAX_BYTES = 3_700_000;
 // Anything smaller is an icon or a tiny thumbnail, not a cover photo.
 const MIN_BYTES = 8_000;
+// The photo fills the width of a phone screen, so small covers (like Instagram's 360 px embed frames) look blurry.
+const MIN_WIDTH = 600;
+const MIN_HEIGHT = 400;
 
 export function sniffImage(b: Uint8Array): ImageInput['mediaType'] | null {
   if (b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg';
@@ -38,6 +42,11 @@ async function fetchImage(url: string): Promise<Fetched | null> {
     const mediaType = sniffImage(bytes);
     // GIFs are usually animations or stickers, not cover photos.
     if (!mediaType || mediaType === 'image/gif') return null;
+    const size = imageSize(bytes);
+    if (!size || size.width < MIN_WIDTH || size.height < MIN_HEIGHT) {
+      console.log('photo too small', url.slice(0, 80), JSON.stringify(size));
+      return null;
+    }
     return { bytes, mediaType };
   } catch {
     return null;
