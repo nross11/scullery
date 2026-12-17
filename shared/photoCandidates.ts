@@ -27,6 +27,15 @@ export function youtubeId(url: string): string | null {
 export function instagramEmbedImages(embedHtml: string): string[] {
   const out: string[] = [];
   for (const m of embedHtml.matchAll(/<img[^>]+class=["'][^"']*EmbeddedMediaImage[^"']*["'][^>]*>/gi)) {
+    // Prefer the widest size in srcset (Instagram offers up to 720 or 1080 px; og:image is only 640 px tall).
+    const srcset = m[0].match(/\ssrcset=["']([^"']+)["']/i)?.[1];
+    if (srcset) {
+      const sizes = decodeUrl(srcset).split(/,\s*(?=https?:)/).map((part) => {
+        const [u, w] = part.trim().split(/\s+/);
+        return { u, w: parseInt(w, 10) || 0 };
+      }).filter((x) => x.u).sort((a, b) => b.w - a.w);
+      if (sizes[0]) out.push(sizes[0].u);
+    }
     const src = m[0].match(/\ssrc=["']([^"']+)["']/i)?.[1];
     if (src) out.push(decodeUrl(src));
   }
@@ -85,4 +94,37 @@ export function imageSize(b: Uint8Array): { width: number; height: number } | nu
     }
   }
   return null;
+}
+
+export interface PhotoVerdict {
+  number: number; play_button: boolean; text_overlay: boolean; shows_dish: boolean; person_main: boolean;
+  collage: boolean; poor_quality: boolean; appeal: number; clean_top: number; clean_bottom: number;
+}
+
+export interface PhotoPick { index: number; clean: { top: number; bottom: number } | null }
+
+/**
+ * Choose the cover from Haiku's checks. Photos with no text or play button win; among the rest,
+ * appeal and size decide. Overlays are allowed (the recipe page frames the clean part), but a
+ * photo must show the dish and not be a collage or mostly a person. With `alwaysKeep`, the
+ * best-ranked photo is kept even if it fails those checks.
+ */
+export function pickFromVerdicts(verdicts: PhotoVerdict[], sizes: { width: number; height: number }[], alwaysKeep: boolean): PhotoPick | null {
+  const valid = verdicts.filter((v) => Number.isInteger(v.number) && v.number >= 1 && v.number <= sizes.length);
+  const usable = (v: PhotoVerdict) => v.shows_dish && !v.collage && !v.person_main;
+  const score = (v: PhotoVerdict) => {
+    const s = sizes[v.number - 1];
+    return (usable(v) ? 100 : 0) + (v.play_button || v.text_overlay ? 0 : 20) + (v.poor_quality ? 0 : 10) + v.appeal + Math.min(s.width, 1080) / 216;
+  };
+  const ranked = [...valid].sort((a, b) => score(b) - score(a));
+  const best = ranked.find((v) => alwaysKeep || usable(v));
+  if (!best) return null;
+  let clean: PhotoPick['clean'] = null;
+  // Keep a small margin from the text, since Haiku's edges are estimates.
+  const rawTop = Math.round(best.clean_top);
+  const rawBottom = Math.round(best.clean_bottom);
+  const top = Math.max(0, Math.min(100, rawTop > 0 ? rawTop + 4 : 0));
+  const bottom = Math.max(0, Math.min(100, rawBottom < 100 ? rawBottom - 4 : 100));
+  if ((best.play_button || best.text_overlay) && bottom - top >= 15) clean = { top, bottom };
+  return { index: best.number - 1, clean };
 }

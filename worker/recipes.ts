@@ -156,7 +156,7 @@ export async function importUrl(env: Env, url?: string | null, text?: string | n
   result.draft.imageUrl = null;
   const social = kind === 'instagram' || kind === 'tiktok' ? await socialPost(url, kind) : null;
   const photo = householdId
-    ? choosePhoto(env, result.draft.title, photoCandidates({ html, url, kind, schemaImage, extra: social?.images }))
+    ? choosePhoto(env, result.draft.title, photoCandidates({ html, url, kind, schemaImage, extra: social?.images }), kind !== 'web')
     : Promise.resolve(null);
   const withPhoto = async (out: ImportOutcome): Promise<ImportOutcome> => {
     const chosen = await photo;

@@ -27,6 +27,31 @@ export function Scaler({ servings, setServings, base, label }: { servings: numbe
   );
 }
 
+/**
+ * Imported covers can have a title banner or play button on them. The photo link says which band
+ * of the photo is clean (?clean=top-bottom, in % of its height), so slide the crop to show that part.
+ */
+export function frameClean(img: HTMLImageElement) {
+  const m = img.getAttribute('src')?.match(/[?&]clean=(\d+)-(\d+)/);
+  if (!m || !img.naturalWidth) return;
+  const top = +m[1] / 100;
+  const bottom = +m[2] / 100;
+  const shownHeight = img.naturalHeight * (img.clientWidth / img.naturalWidth);
+  let visible = img.clientHeight / shownHeight; // share of the photo's height that fits in the frame
+  if (visible >= 0.999) return;
+  // When the clean band is shorter than the frame (a tall cover on a phone), make the frame shorter
+  // rather than show the banner. Keep at least a third of the photo so it never turns into a strip.
+  const band = bottom - top;
+  if (band < visible && band >= 0.3) {
+    img.style.height = `${Math.round(band * shownHeight)}px`;
+    visible = band;
+  }
+  // Start at the top of the clean band, or centre on it when it's still shorter than the frame.
+  let start = band >= visible ? top : (top + bottom) / 2 - visible / 2;
+  start = Math.max(0, Math.min(1 - visible, start));
+  img.style.objectPosition = `50% ${((start / (1 - visible)) * 100).toFixed(1)}%`;
+}
+
 export default function RecipeView({ cookMode = false }: { cookMode?: boolean }) {
   const { id } = useParams();
   const nav = useNavigate();
@@ -90,7 +115,7 @@ export default function RecipeView({ cookMode = false }: { cookMode?: boolean })
       </div>
       {r.imageUrl && (
         <div className="hero">
-          <img src={r.imageUrl} alt="" referrerPolicy="no-referrer" onError={(e) => ((e.target as HTMLElement).parentElement!.style.display = 'none')} />
+          <img src={r.imageUrl} alt="" referrerPolicy="no-referrer" onLoad={(e) => frameClean(e.currentTarget)} onError={(e) => ((e.target as HTMLElement).parentElement!.style.display = 'none')} />
           <label className={`btn photo-replace${replacing ? ' busy' : ''}`}>
             <Ico name="camera" />{replacing ? 'Saving…' : 'Replace photo'}
             <input type="file" accept="image/*" hidden disabled={replacing} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void replacePhoto(file); }} />

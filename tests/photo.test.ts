@@ -36,3 +36,28 @@ describe('imageSize', () => {
     expect(imageSize(b)).toEqual({ width: 360, height: 640 });
   });
 });
+
+import { pickFromVerdicts, type PhotoVerdict } from '../shared/photoCandidates';
+const v = (o: Partial<PhotoVerdict>): PhotoVerdict => ({ number: 1, play_button: false, text_overlay: false, shows_dish: true, person_main: false, collage: false, poor_quality: false, appeal: 7, clean_top: 0, clean_bottom: 100, ...o });
+describe('pickFromVerdicts', () => {
+  const sizes = [{ width: 720, height: 1280 }, { width: 360, height: 640 }];
+  it('keeps an Instagram cover with a banner and records its clean band', () => {
+    expect(pickFromVerdicts([v({ text_overlay: true, play_button: true, clean_top: 0, clean_bottom: 60 })], sizes, true))
+      .toEqual({ index: 0, clean: { top: 0, bottom: 56 } });
+  });
+  it('prefers a clean photo, then the bigger one', () => {
+    expect(pickFromVerdicts([v({ number: 1, text_overlay: true }), v({ number: 2 })], sizes, true)?.index).toBe(1);
+    expect(pickFromVerdicts([v({ number: 1 }), v({ number: 2 })], sizes, true)?.index).toBe(0);
+  });
+  it('drops a website photo that is not the dish, but keeps a social cover anyway', () => {
+    expect(pickFromVerdicts([v({ shows_dish: false })], sizes, false)).toBeNull();
+    expect(pickFromVerdicts([v({ person_main: true })], sizes, true)?.index).toBe(0);
+  });
+});
+
+describe('instagramEmbedImages srcset', () => {
+  it('takes the widest srcset entry first', () => {
+    const html = `<img class="EmbeddedMediaImage" src="https://cdn.test/s.jpg" srcset="https://cdn.test/a.jpg?x=1&amp;y=2 720w,https://cdn.test/b.jpg 320w">`;
+    expect(instagramEmbedImages(html)).toEqual(['https://cdn.test/a.jpg?x=1&y=2', 'https://cdn.test/s.jpg']);
+  });
+});
