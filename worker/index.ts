@@ -44,11 +44,15 @@ app.delete('/tokens/:prefix', async (c) => {
 app.post('/share', async (c) => {
   const ct = c.req.header('content-type') || '';
   let url: string | null = null;
+  // The Shortcut fetches Instagram's embed page on the phone, where Instagram serves the sharp
+  // cover, and sends that image link along. Instagram gives our server only a small one.
+  let cover: string | null = null;
   const texts: string[] = [];
   const images: ImageInput[] = [];
   if (ct.includes('application/json')) {
-    const b = await c.req.json<{ url?: string; text?: string; input?: string }>();
+    const b = await c.req.json<{ url?: string; text?: string; input?: string; cover?: string }>();
     url = b.url ?? null;
+    cover = typeof b.cover === 'string' ? b.cover : null;
     for (const t of [b.text, b.input]) if (typeof t === 'string' && t.trim()) texts.push(t);
   } else {
     // The Shortcut sends a form. Fields can be text, or files when a screenshot is shared.
@@ -57,6 +61,7 @@ app.post('/share', async (c) => {
       for (const v of Array.isArray(raw) ? raw : [raw]) {
         if (typeof v === 'string') {
           if (key === 'url' && v.trim()) url = v.trim();
+          else if (key === 'cover') cover = v.trim() || null;
           else if (v.trim()) texts.push(v);
         } else if (v && typeof v === 'object' && 'arrayBuffer' in v) {
           const img = await fileToImage(v as File);
@@ -76,7 +81,7 @@ app.post('/share', async (c) => {
     }
   }
   if (!url && !text && !images.length) return c.json({ error: 'nothing shared', message: 'Nothing came through to save.' }, 400);
-  const result = await importUrl(c.env, url, text, images, c.get('user').household_id);
+  const result = await importUrl(c.env, url, text, images, c.get('user').household_id, cover);
   if (result.noRecipe) {
     // Nothing is saved. Swap the in-app advice ("paste it in") for advice that works from the share sheet.
     const message = /find a recipe/.test(result.noRecipe) ? noRecipeMessage(result.draft.sourceKind, 'share') : result.noRecipe;

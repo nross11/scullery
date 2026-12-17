@@ -15,6 +15,8 @@
   "vars": {
     "GOOGLE_CLIENT_ID": "299239674816-jrljfbq92rdmo91qf8g7curs0imcbplm.apps.googleusercontent.com"
   },
+  // Workers Logs, so import problems can be traced in the Cloudflare dashboard.
+  "observability": { "enabled": true },
   // Branch previews (`npx wrangler preview --name review`), served at
   // https://review-scullery.nross11.workers.dev. They share the production
   // database and photo bucket, so anything saved on a preview is real data.

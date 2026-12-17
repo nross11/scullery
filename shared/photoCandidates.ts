@@ -23,6 +23,20 @@ export function youtubeId(url: string): string | null {
   return url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/)?.[1] ?? null;
 }
 
+/**
+ * A cover link sent by the phone (see the Save to Scullery Shortcut). Only Instagram's own image
+ * hosts are accepted, so the server never fetches an arbitrary address it was handed.
+ */
+export function instagramCover(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(decodeUrl(raw));
+    return u.protocol === 'https:' && /(^|\.)(cdninstagram\.com|fbcdn\.net)$/.test(u.hostname) ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The big image in an Instagram embed page: the post's cover photo or video frame. */
 export function instagramEmbedImages(embedHtml: string): string[] {
   const out: string[] = [];
@@ -121,8 +135,10 @@ export function pickFromVerdicts(verdicts: PhotoVerdict[], sizes: { width: numbe
   if (!best) return null;
   let clean: PhotoPick['clean'] = null;
   // Keep a small margin from the text, since Haiku's edges are estimates.
-  const rawTop = Math.round(best.clean_top);
-  const rawBottom = Math.round(best.clean_bottom);
+  // Haiku is asked for percentages; accept fractions (0-1) too rather than lose the framing.
+  const fractions = best.clean_bottom > 0 && best.clean_bottom <= 1;
+  const rawTop = Math.round(best.clean_top * (fractions ? 100 : 1));
+  const rawBottom = Math.round(best.clean_bottom * (fractions ? 100 : 1));
   const top = Math.max(0, Math.min(100, rawTop > 0 ? rawTop + 4 : 0));
   const bottom = Math.max(0, Math.min(100, rawBottom < 100 ? rawBottom - 4 : 100));
   if ((best.play_button || best.text_overlay) && bottom - top >= 15) clean = { top, bottom };

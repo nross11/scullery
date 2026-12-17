@@ -5,7 +5,7 @@ import { importFromHtml } from '../shared/importer';
 import { htmlToText, youtubeDescription } from '../shared/aiRecipe';
 import { AiError, aiApplyChange, aiChat, aiEnabled, aiHealthier, aiImport, type ChatTurn, type ImageInput } from './ai';
 import { emptyBody, sourceKindOf, type RecipeBody, type RecipeDraft } from '../shared/recipe';
-import { instagramEmbedImages, photoCandidates } from '../shared/photoCandidates';
+import { instagramCover, instagramEmbedImages, photoCandidates } from '../shared/photoCandidates';
 import { choosePhoto, savePhoto } from './photo';
 
 export const recipeRoutes = new Hono<AppEnv>();
@@ -89,8 +89,8 @@ function cleanImages(raw: unknown): ImageInput[] {
 }
 
 recipeRoutes.post('/import', async (c) => {
-  const { url, text, images } = await c.req.json<{ url?: string; text?: string; images?: unknown }>();
-  return c.json(await importUrl(c.env, url, text, cleanImages(images), c.get('user').household_id));
+  const { url, text, images, cover } = await c.req.json<{ url?: string; text?: string; images?: unknown; cover?: string }>();
+  return c.json(await importUrl(c.env, url, text, cleanImages(images), c.get('user').household_id, cover));
 });
 
 export interface ImportOutcome {
@@ -121,7 +121,7 @@ export function noRecipeMessage(kind: RecipeDraft['sourceKind'], via: 'app' | 's
   return `I couldn't find a recipe ${where}. ${fix}`;
 }
 
-export async function importUrl(env: Env, url?: string | null, text?: string | null, images: ImageInput[] = [], householdId?: string): Promise<ImportOutcome> {
+export async function importUrl(env: Env, url?: string | null, text?: string | null, images: ImageInput[] = [], householdId?: string, cover?: string | null): Promise<ImportOutcome> {
   url = url?.trim() || null;
   text = text?.trim() || null;
   if (!url) {
@@ -156,7 +156,7 @@ export async function importUrl(env: Env, url?: string | null, text?: string | n
   result.draft.imageUrl = null;
   const social = kind === 'instagram' || kind === 'tiktok' ? await socialPost(url, kind) : null;
   const photo = householdId
-    ? choosePhoto(env, result.draft.title, photoCandidates({ html, url, kind, schemaImage, extra: social?.images }), kind !== 'web')
+    ? choosePhoto(env, result.draft.title, photoCandidates({ html, url, kind, schemaImage, extra: [instagramCover(cover), ...(social?.images ?? [])] }), kind !== 'web')
     : Promise.resolve(null);
   const withPhoto = async (out: ImportOutcome): Promise<ImportOutcome> => {
     const chosen = await photo;

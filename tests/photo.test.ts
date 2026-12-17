@@ -45,6 +45,9 @@ describe('pickFromVerdicts', () => {
     expect(pickFromVerdicts([v({ text_overlay: true, play_button: true, clean_top: 0, clean_bottom: 60 })], sizes, true))
       .toEqual({ index: 0, clean: { top: 0, bottom: 56 } });
   });
+  it('reads a clean band given as fractions', () => {
+    expect(pickFromVerdicts([v({ text_overlay: true, clean_top: 0, clean_bottom: 0.6 })], sizes, true)?.clean).toEqual({ top: 0, bottom: 56 });
+  });
   it('prefers a clean photo, then the bigger one', () => {
     expect(pickFromVerdicts([v({ number: 1, text_overlay: true }), v({ number: 2 })], sizes, true)?.index).toBe(1);
     expect(pickFromVerdicts([v({ number: 1 }), v({ number: 2 })], sizes, true)?.index).toBe(0);
@@ -59,5 +62,15 @@ describe('instagramEmbedImages srcset', () => {
   it('takes the widest srcset entry first', () => {
     const html = `<img class="EmbeddedMediaImage" src="https://cdn.test/s.jpg" srcset="https://cdn.test/a.jpg?x=1&amp;y=2 720w,https://cdn.test/b.jpg 320w">`;
     expect(instagramEmbedImages(html)).toEqual(['https://cdn.test/a.jpg?x=1&y=2', 'https://cdn.test/s.jpg']);
+  });
+});
+
+import { instagramCover } from '../shared/photoCandidates';
+describe('instagramCover', () => {
+  it('accepts Instagram image hosts only, and decodes &amp;', () => {
+    expect(instagramCover('https://scontent-akl1-1.cdninstagram.com/v/a.jpg?x=1&amp;y=2')).toBe('https://scontent-akl1-1.cdninstagram.com/v/a.jpg?x=1&y=2');
+    expect(instagramCover('https://evil.test/a.jpg')).toBeNull();
+    expect(instagramCover('https://cdninstagram.com.evil.test/a.jpg')).toBeNull();
+    expect(instagramCover('http://scontent.cdninstagram.com/a.jpg')).toBeNull();
   });
 });
