@@ -121,6 +121,7 @@ const GLYPHS = {
   plus: <path d="M12 6v12M6 12h12" />,
   clock: <><circle cx="12" cy="13.5" r="7.5" /><path d="M12 10v3.5l2.5 2M9.5 2.5h5" /></>,
   external: <path d="M8 16L17 7M9.5 7H17v7.5" />,
+  camera: <><path d="M4 8.5h3l1.8-2.5h6.4L17 8.5h3v10H4z" /><circle cx="12" cy="13.2" r="3.2" /></>,
 };
 export function Ico({ name, size }: { name: keyof typeof GLYPHS; size?: number }) {
   return (

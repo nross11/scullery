@@ -132,6 +132,9 @@ input[type='date']::-webkit-calendar-picker-indicator { filter: invert(1) bright
 /* Recipe view */
 .hero { margin: 0 -16px 16px; position: relative; }
 .hero img { width: 100%; max-height: 380px; object-fit: cover; }
+/* Small frosted pill on the photo itself, so swapping a bad import photo is one tap. */
+.hero .photo-replace { position: absolute; right: 12px; bottom: 12px; min-height: 36px; padding: 6px 13px; font-size: 0.8rem; font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--paper) 72%, transparent); border-color: color-mix(in srgb, var(--ink) 18%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); margin: 0; }
+.hero .photo-replace.busy { opacity: 0.7; }
 @media (min-width: 700px) { .hero { margin: 0 0 16px; } .hero img { border-radius: var(--radius); } }
 .recipe-title { font-size: clamp(2rem, 9.5vw, 2.6rem); margin-bottom: 8px; }
 /* Long dish names step down a size so the title doesn't fill the whole screen */
