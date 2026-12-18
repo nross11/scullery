@@ -26,7 +26,7 @@ def act(ident, **params): return {"WFWorkflowActionIdentifier": "is.workflow.act
 def if_any(group, value): return act("conditional", GroupingIdentifier=group, WFControlFlowMode=0, WFCondition=100, WFInput={"Type": "Variable", "Variable": att(value)})
 def end_if(group): return act("conditional", GroupingIdentifier=group, WFControlFlowMode=2, UUID=new())
 
-U_KEY, U_BLANK, U_POSTM, U_POSTG, U_EMBURL, U_EMB, U_IMGM, U_IMGG, U_SEND, U_MSG = (new() for _ in range(10))
+U_KEY, U_BLANK, U_POSTM, U_POSTG, U_EMBURL, U_EMB, U_TXT, U_IMGM, U_IMGG, U_SEND, U_MSG = (new() for _ in range(11))
 G_POST, G_IMG = new(), new()
 actions = [
  act("gettext", UUID=U_KEY, WFTextActionText="KEY"),
@@ -39,7 +39,10 @@ actions = [
    act("gettext", UUID=U_EMBURL, WFTextActionText=tok_in("https://www.instagram.com/p/", out(U_POSTG, "Text"), "/embed/captioned/")),
    act("downloadurl", UUID=U_EMB, WFURL=tok(out(U_EMBURL, "Text")), WFHTTPMethod="GET", ShowHeaders=True,
        WFHTTPHeaders=dictval([field("User-Agent", plain(SAFARI)), field("Accept", plain("text/html"))])),
-   act("text.match", UUID=U_IMGM, WFMatchTextPattern=r'EmbeddedMediaImage[^>]*?srcset="([^" ]+)', WFMatchTextCaseSensitive=True, text=tok(out(U_EMB, "Contents of URL"))),
+   # Named .txt so Match Text reads the page's source. As HTML, Shortcuts renders it first,
+   # which drops the tags (and hangs when run from the Mac command line).
+   act("setitemname", UUID=U_TXT, WFInput=att(out(U_EMB, "Contents of URL")), WFName="embed.txt", WFDontIncludeFileExtension=False),
+   act("text.match", UUID=U_IMGM, WFMatchTextPattern=r'EmbeddedMediaImage[^>]*?srcset="([^" ]+)', WFMatchTextCaseSensitive=True, text=tok(out(U_TXT, "Renamed Item"))),
    if_any(G_IMG, out(U_IMGM, "Matches")),
      act("text.match.getgroup", UUID=U_IMGG, matches=att(out(U_IMGM, "Matches")), WFGetGroupType="Group At Index", WFGroupIndex=1),
      act("setvariable", WFVariableName="Cover", WFInput=att(out(U_IMGG, "Text"))),
